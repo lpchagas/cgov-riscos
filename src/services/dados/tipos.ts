@@ -321,10 +321,6 @@ export interface FonteDados {
   salvarObjeto(o: Partial<ObjetoContexto> & { nomeObjeto: string; unidadeId: string }): Promise<ObjetoContexto>;
   reatribuirObjeto(objetoId: string, novaUnidadeId: string): Promise<void>;
 
-  // DAR (Declaração de Apetite a Riscos):
-  alterarApetite(categoriaId: number, apetite: ApetiteDeclarado): Promise<void>;
-  alterarJustificativa(categoriaId: number, texto: string): Promise<void>;
-
   // Rito da DAR (LAC-08). Só a CGOV grava; todos com perfil leem.
   /** A situação do rito, com as categorias da minuta e os eventos. `null` = não há minuta nenhuma. */
   lerSituacaoDar(): Promise<SituacaoDar | null>;

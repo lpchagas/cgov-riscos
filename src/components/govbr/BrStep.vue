@@ -15,6 +15,10 @@
  *
  * Exemplo:
  *   <BrStep :passos="ETAPAS" v-model:passo-ativo="etapa" />
+ *
+ * Só para INFORMAR (sem voltar a etapas feitas), como no rito da DAR (P-01):
+ *   <BrStep :passos="ETAPAS_RITO" :passo-ativo="3" rotulo="Etapas do rito da DAR" somente-leitura />
+ * Aí as etapas feitas mostram o ✓, mas não viram botões.
  */
 export interface PassoStep {
   numero: number;
@@ -22,10 +26,17 @@ export interface PassoStep {
   subtitulo?: string;
 }
 
-const props = defineProps<{
-  passos: readonly PassoStep[];
-  passoAtivo: number;
-}>();
+const props = withDefaults(
+  defineProps<{
+    passos: readonly PassoStep[];
+    passoAtivo: number;
+    /** Nome do conjunto para o leitor de tela. Padrão: "Etapas do cadastro". */
+    rotulo?: string;
+    /** true = as etapas só informam: as feitas não viram botões de voltar. */
+    somenteLeitura?: boolean;
+  }>(),
+  { rotulo: 'Etapas do cadastro', somenteLeitura: false },
+);
 
 const emit = defineEmits<{ (e: 'update:passoAtivo', numero: number): void }>();
 
@@ -33,7 +44,7 @@ const atual = () => props.passos.find((p) => p.numero === props.passoAtivo);
 </script>
 
 <template>
-  <nav class="etapas" aria-label="Etapas do cadastro">
+  <nav class="etapas" :aria-label="rotulo">
     <ol class="etapas__lista">
       <li
         v-for="p in passos"
@@ -43,7 +54,7 @@ const atual = () => props.passos.find((p) => p.numero === props.passoAtivo);
         :aria-current="p.numero === passoAtivo ? 'step' : undefined"
       >
         <button
-          v-if="p.numero < passoAtivo"
+          v-if="p.numero < passoAtivo && !somenteLeitura"
           type="button"
           class="etapa__conteudo etapa__conteudo--botao"
           @click="emit('update:passoAtivo', p.numero)"
@@ -55,9 +66,12 @@ const atual = () => props.passos.find((p) => p.numero === props.passoAtivo);
           </span>
         </button>
         <span v-else class="etapa__conteudo">
-          <span class="etapa__marca" aria-hidden="true">{{ p.numero }}</span>
+          <span class="etapa__marca" aria-hidden="true">
+            <i v-if="p.numero < passoAtivo" class="fa-solid fa-check"></i>
+            <template v-else>{{ p.numero }}</template>
+          </span>
           <span class="etapa__textos">
-            <span class="etapa__titulo">{{ p.titulo }}</span>
+            <span class="etapa__titulo">{{ p.titulo }}<span v-if="p.numero < passoAtivo" class="radar-so-leitor"> (concluída)</span></span>
             <span v-if="p.subtitulo" class="etapa__subtitulo">{{ p.subtitulo }}</span>
           </span>
         </span>

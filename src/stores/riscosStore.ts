@@ -790,35 +790,8 @@ export const useRiscosStore = defineStore('riscos', () => {
     return { importados: novos.length, total: alvo.length, avisos: lido.avisos, erros, recusadas };
   }
 
-  // ---------------------------------------------------------------------------
-  // DAR (Declaração de Apetite a Riscos)
-  // ---------------------------------------------------------------------------
-  /**
-   * A CGOV muda o apetite de uma categoria. A fonte recalcula a criticidade
-   * de TODOS os riscos dela; a store relê os riscos da categoria.
-   */
-  async function alterarApetiteCategoriaDAR(categoriaId: number, novoApetite: ApetiteDeclarado): Promise<void> {
-    await executar(
-      async () => {
-        await fonte().alterarApetite(categoriaId, novoApetite);
-        // O apetite é dado de ENTRADA (o que a CGOV escolheu): copiamos para a memória.
-        const cat = categorias.value.find((c) => c.id === categoriaId);
-        if (cat) cat.apetiteDeclarado = novoApetite;
-      },
-      () => riscos.value.filter((r) => r.categoriaId === categoriaId).map((r) => r.id)
-    );
-  }
-
-  async function atualizarJustificativaCategoriaDAR(categoriaId: number, novaJustificativa: string): Promise<void> {
-    await executar(
-      async () => {
-        await fonte().alterarJustificativa(categoriaId, novaJustificativa);
-        const cat = categorias.value.find((c) => c.id === categoriaId);
-        if (cat) cat.justificativaDar = novaJustificativa;
-      },
-      () => []
-    );
-  }
+  // A DAR (apetite por categoria) não muda mais por aqui: desde a LAC-08 o
+  // apetite só vale pela portaria, no fim do rito (stores/darStore.ts).
 
   // ---------------------------------------------------------------------------
   // OBJETOS DE GESTÃO DE RISCOS
@@ -962,8 +935,6 @@ export const useRiscosStore = defineStore('riscos', () => {
     registrarMedicaoKri,
     atualizarStatusTratamento,
     importarMarkdownDaSkill,
-    alterarApetiteCategoriaDAR,
-    atualizarJustificativaCategoriaDAR,
     salvarNovoObjetoContexto,
     reatribuirObjeto,
     // leituras repassadas

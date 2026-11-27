@@ -220,6 +220,23 @@ const novoId = (prefixo: string) => `${prefixo}-${Date.now()}-${++contadorIds}`;
 // A FONTE
 // ---------------------------------------------------------------------------
 
+/** Ligação fonte → função interna que grava o apetite (só para publicarDarParaTeste). */
+const GANCHOS_DE_TESTE = new WeakMap<FonteDados, (categoriaId: number, apetite: ApetiteDeclarado) => void>();
+
+/**
+ * SÓ PARA TESTES: grava o apetite da DAR na demonstração "como dono", sem o rito,
+ * e recalcula os riscos da categoria (como o gatilho do banco). É o equivalente do
+ * ajudante `pg_temp.publicar_dar_teste` dos testes de banco: serve aos testes que
+ * só precisam de "um apetite qualquer" para conferir o cálculo e as travas.
+ * Na tela, o apetite só muda pela portaria (registrarPortariaDar).
+ * Ex.: publicarDarParaTeste(fonte, 2, 'baixo') → Operacional passa a "baixo".
+ */
+export function publicarDarParaTeste(fonte: FonteDados, categoriaId: number, apetite: ApetiteDeclarado): void {
+  const gravar = GANCHOS_DE_TESTE.get(fonte);
+  if (!gravar) throw new Error('publicarDarParaTeste: esta fonte não é uma fonte de demonstração.');
+  gravar(categoriaId, apetite);
+}
+
 export function criarFonteDemonstracao(
   estado: EstadoDemonstracao = 'normal',
   opcoes: OpcoesDemonstracao = {}
@@ -705,7 +722,7 @@ export function criarFonteDemonstracao(
   }
 
   // --- a interface FonteDados ----------------------------------------------
-  return {
+  const fonte: FonteDados = {
     async carregarCarteira(): Promise<Carteira> {
       if (estado === 'carregando') return new Promise<Carteira>(() => {}); // nunca termina
       if (estado === 'erro') throw new ErroRadar(MENSAGEM_REDE, 'rede');
@@ -1150,20 +1167,6 @@ export function criarFonteDemonstracao(
       for (const r of riscos) if (r.objetoId === objetoId) r.unidadeId = unidade.id;
     },
 
-    /**
-     * DAR: muda o apetite da categoria e recalcula NA MEMÓRIA a criticidade
-     * de todos os riscos dela (comportamento de hoje).
-     */
-    async alterarApetite(categoriaId, apetite) {
-      aplicarApetiteNaMemoria(categoriaId, apetite);
-    },
-
-    async alterarJustificativa(categoriaId, texto) {
-      const cat = categorias.find((c) => c.id === categoriaId);
-      if (!cat) naoEncontrado('Categoria não encontrada');
-      cat.justificativaDar = texto;
-    },
-
     // -----------------------------------------------------------------------
     // Rito da DAR (LAC-08): imita as RPCs da migração 20261127001, com as
     // mesmas recusas (mesma frase e mesmo tipo de erro).
@@ -1339,4 +1342,7 @@ export function criarFonteDemonstracao(
       return copiar(eventos.slice(0, n));
     },
   };
+  // Só para os testes: grava o apetite "como dono" (ver publicarDarParaTeste).
+  GANCHOS_DE_TESTE.set(fonte, aplicarApetiteNaMemoria);
+  return fonte;
 }

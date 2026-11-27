@@ -18,6 +18,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { nextTick, reactive } from 'vue';
 import { definirFonteParaTeste, ligarCarteiraASessao, useRiscosStore } from '../../src/stores/riscosStore';
 import { criarFonteDemonstracao } from '../../src/services/dados';
+import { publicarDarParaTeste } from '../../src/services/dados/fonteDemonstracao';
 import type { Carteira, FonteDados } from '../../src/services/dados/tipos';
 import { ErroRadar, MENSAGEM_REDE } from '../../src/services/dados/errosBanco';
 import { PERFIS_DEMO_ICMBIO } from '../../src/stores/authStore';
@@ -213,25 +214,6 @@ describe('riscosStore assíncrona', () => {
     expect(store.avisoAtualizacao).toBeNull();
   });
 
-  it('alterarApetiteCategoriaDAR relê os riscos da categoria (e só eles)', async () => {
-    const base = criarFonteDemonstracao('normal');
-    const relerRisco = vi.fn((id: string) => base.relerRisco(id));
-    fonteFalsa({ ...base, relerRisco });
-    const store = useRiscosStore();
-    await store.carregar();
-    const socio = store.riscos.find((r) => r.codigoRadar === 'RADAR-2026-003')!;
-    expect(socio.statusCritico).toBe('nao'); // residual Médio, apetite Moderado (Operacional)
-
-    await store.alterarApetiteCategoriaDAR(socio.categoriaId, 'baixo');
-
-    // Operacional tem 2 riscos na semente (001 e 003): relê os dois, e nenhum de outra categoria.
-    const daCategoria = store.riscos.filter((r) => r.categoriaId === socio.categoriaId).map((r) => r.id);
-    expect(daCategoria).toContain(socio.id);
-    expect(relerRisco.mock.calls.map(([id]) => id).sort()).toEqual([...daCategoria].sort());
-    expect(store.categorias.find((c) => c.id === socio.categoriaId)!.apetiteDeclarado).toBe('baixo');
-    expect(socio.statusCritico).toBe('sim'); // mesmo objeto, atualizado pela releitura
-  });
-
   it('importar grava cada linha como preliminar e segue depois de uma recusa', async () => {
     const base = criarFonteDemonstracao('normal');
     let chamadas = 0;
@@ -272,7 +254,9 @@ describe('riscosStore assíncrona', () => {
     const store = useRiscosStore();
     await store.carregar();
     const operacional = store.categorias.find((c) => c.nome === 'Operacional')!;
-    await store.alterarApetiteCategoriaDAR(operacional.id, 'baixo');
+    // LAC-08: o apetite só muda pela portaria; aqui basta "um apetite qualquer".
+    publicarDarParaTeste(base, operacional.id, 'baixo');
+    await store.carregar();
     // P=3, I=2 -> Quadro 7 = 8 (Médio). A tabela diz "moderado", a DAR diz "baixo": vale a DAR.
     const md = [
       '| ID | Objeto de GR | Descrição na sintaxe | Categoria | P | I | Inerente | Classe | Controles e evidências | Eficácia e fator | Residual | Classe residual | Apetite da categoria | Crítico? | Estratégia | KRI |',

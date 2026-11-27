@@ -529,20 +529,6 @@ export function criarFonteSupabase(cliente: SupabaseClient): FonteDados {
      * riscos aprovados dela (e devolve à homologação os que viraram Crítico).
      * Quem não é CGOV: a RLS barra em silêncio (0 linhas) → erro de permissão.
      */
-    async alterarApetite(categoriaId, apetite) {
-      const linhas = conferir(
-        await cliente.from('categorias_risco').update({ apetite_declarado: apetite }).eq('id', categoriaId).select('id'),
-      );
-      exigirLinhas(linhas, 'Só a CGOV altera a Declaração de Apetite a Riscos (DAR).', 'permissao');
-    },
-
-    async alterarJustificativa(categoriaId, texto) {
-      const linhas = conferir(
-        await cliente.from('categorias_risco').update({ justificativa_dar: texto }).eq('id', categoriaId).select('id'),
-      );
-      exigirLinhas(linhas, 'Só a CGOV altera a Declaração de Apetite a Riscos (DAR).', 'permissao');
-    },
-
     // -----------------------------------------------------------------------
     // Rito da DAR (LAC-08, migração 20261127001). Só a CGOV grava (as RPCs
     // conferem); as mensagens de recusa já vêm em português e o tradutor de

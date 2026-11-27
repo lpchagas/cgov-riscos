@@ -9,7 +9,7 @@
  * de hoje (antes da etapa B3) continua igual depois da mudança de lugar.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { criarFonteDemonstracao } from '../../src/services/dados/fonteDemonstracao';
+import { criarFonteDemonstracao, publicarDarParaTeste } from '../../src/services/dados/fonteDemonstracao';
 import { criarFonteDados, CHAVE_ESTADO_DEMO } from '../../src/services/dados';
 import { ErroRadar, MENSAGEM_REDE } from '../../src/services/dados/errosBanco';
 import { MENSAGEM_TRAVA_CRITICO, MENSAGEM_TRAVA_KRI } from '../../src/utils/travaRiscoCritico';
@@ -87,7 +87,7 @@ describe('carregarCarteira', () => {
     const a = fonteComo('cgov');
     const b = fonteComo('cgov');
     await a.salvarFicha({ objetoId: 'obj-anexo-ii', causas: 'só na fonte A' });
-    await a.alterarApetite(4, 'moderado'); // categoria 4 = Legal (apetite baixo)
+    publicarDarParaTeste(a, 4, 'moderado'); // categoria 4 = Legal (apetite baixo)
     const cb = await b.carregarCarteira();
     expect(cb.riscos).toHaveLength(RISCOS_SEMENTE_ANEXO_II.length);
     expect(cb.categorias.find((c) => c.id === 4)?.apetiteDeclarado).toBe('baixo');
@@ -321,22 +321,17 @@ describe('acoesNoFluxo (botões pelo perfil e pelo estado, como hoje)', () => {
 });
 
 describe('DAR, monitoramento e objetos', () => {
-  it('alterarApetite recalcula a criticidade na memória', async () => {
+  it('publicar a DAR (ajudante de teste) recalcula a criticidade na memória', async () => {
     const fonte = fonteComo('cgov');
     // risco-socio-03: residual 8,4 (Médio) na categoria 2, Operacional (apetite moderado) → não é Crítico.
     expect((await fonte.relerRisco('risco-socio-03'))?.statusCritico).toBe('nao');
-    await fonte.alterarApetite(2, 'baixo');
+    publicarDarParaTeste(fonte, 2, 'baixo');
     const r = await fonte.relerRisco('risco-socio-03');
     expect(r?.statusCritico).toBe('sim');
     expect(r?.isCritico).toBe(true);
     expect((await fonte.carregarCarteira()).categorias.find((c) => c.id === 2)?.apetiteDeclarado).toBe('baixo');
   });
 
-  it('alterarJustificativa grava o texto', async () => {
-    const fonte = fonteComo('cgov');
-    await fonte.alterarJustificativa(4, 'Nova justificativa');
-    expect((await fonte.carregarCarteira()).categorias.find((c) => c.id === 4)?.justificativaDar).toBe('Nova justificativa');
-  });
 
   it('medição de KRI e status de ação não reabrem o risco aprovado', async () => {
     const fonte = fonteComo('gestor');
@@ -563,7 +558,7 @@ describe('trava do risco crítico (LAC-13)', () => {
       const a = await aprovado(fonte, 3, 2, 'Aceitar', []);
       const b = await aprovado(fonte, 3, 2, 'Mitigar', [acao('Mitigar')]);
       const c = await aprovado(fonte, 1, 1, 'Aceitar', []);
-      await fonte.alterarApetite(2, 'baixo');
+      publicarDarParaTeste(fonte, 2, 'baixo');
       const ra = await fonte.relerRisco(a);
       expect(ra?.statusFluxo).toBe('devolvido');
       const h = ra!.historicoFluxo.at(-1)!;
@@ -586,7 +581,7 @@ describe('trava do risco crítico (LAC-13)', () => {
       const fonte = fonteComo('coordenador_geral');
       const a = await aprovado(fonte, 3, 2, 'Aceitar', []);
       const b = await aprovado(fonte, 3, 2, 'Mitigar', [acao('Mitigar')]);
-      await fonte.alterarApetite(2, 'pendente_dar');
+      publicarDarParaTeste(fonte, 2, 'pendente_dar');
       expect((await fonte.relerRisco(a))?.statusFluxo).toBe('devolvido');
       expect((await fonte.relerRisco(b))?.statusFluxo).toBe('aprovado');
     });
@@ -854,7 +849,7 @@ describe('KRI obrigatório e grupo (LAC-03)', () => {
     const { id } = await fonte.salvarFicha(media([]));
     await fonte.enviar(id);
     await fonte.validar(id);
-    await fonte.alterarApetite(2, 'pendente_dar');
+    publicarDarParaTeste(fonte, 2, 'pendente_dar');
     const r = await fonte.relerRisco(id);
     expect(r?.statusFluxo).toBe('devolvido');
     expect(r?.historicoFluxo.at(-1)?.despachoTexto).toContain(
@@ -868,7 +863,7 @@ describe('KRI obrigatório e grupo (LAC-03)', () => {
     await fonte.enviar(id);
     await fonte.validar(id);
     expect((await fonte.relerRisco(id))?.statusFluxo).toBe('aprovado');
-    await fonte.alterarApetite(2, 'baixo');
+    publicarDarParaTeste(fonte, 2, 'baixo');
     const r = await fonte.relerRisco(id);
     expect(r?.statusFluxo).toBe('devolvido');
     expect(r?.historicoFluxo.at(-1)?.despachoTexto).toContain(
@@ -1236,6 +1231,9 @@ describe('fonte de demonstração — rito da DAR (LAC-08)', () => {
     expect(s1.portariaVigenteNumero).toBe('1/2026 (demonstração)');
     const carteira = await f.carregarCarteira();
     expect(carteira.categorias.find((c) => c.id === 2)!.apetiteDeclarado).toBe('baixo');
+    expect(carteira.categorias.find((c) => c.id === 2)!.justificativaDar).toBe(
+      'Proposta de demonstração: processos operacionais com apetite baixo.',
+    );
     expect(carteira.riscos.find((r) => r.codigoRadar === 'RADAR-2026-003')!.statusCritico).toBe('sim');
 
     // Clique duplo: o 2º registro acha a minuta já publicada.

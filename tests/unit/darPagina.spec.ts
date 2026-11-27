@@ -1,36 +1,41 @@
 /**
  * ============================================================================
- * TESTES DA PÁGINA APETITE (DAR) — Fase 3 (`tests/unit/darPagina.spec.ts`)
+ * TESTES DA PÁGINA APETITE (DAR) — P-01, LAC-08 (`tests/unit/darPagina.spec.ts`)
  * ============================================================================
  *
  * EXPLICAÇÃO DIDÁTICA:
- * 1. A prévia (`simularImpactoDar`) tem de concordar com o que a store faz de
- *    verdade ao aplicar a mudança — senão a tela "prometeria" uma coisa e
- *    faria outra.
- * 2. A página: só a CGOV edita; mudar o apetite abre a janela de prévia;
- *    confirmar aplica; "Desfazer" volta ao apetite anterior.
+ * Desde a LAC-08, o apetite só vale depois da PORTARIA (fim do rito:
+ * minuta → CTGRIC → CIG → portaria). A tela tem duas abas:
+ *  - "Vigente": só leitura para TODOS (inclusive a CGOV), com a portaria;
+ *  - "Proposta e rito": a minuta da CGOV, as etapas do rito e a prévia
+ *    "Efeito se a minuta for publicada" (nada muda no vigente).
+ * 1. A prévia (`simularImpactoDar`) tem de concordar com o que a DAR faz de
+ *    verdade quando o apetite muda (senão a tela "prometeria" outra coisa).
+ * 2. A página: abas, etapas, quem edita e quando a minuta trava.
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createRouter, createMemoryHistory } from 'vue-router';
-import { useRiscosStore } from '../../src/stores/riscosStore';
-import { useAuthStore } from '../../src/stores/authStore';
-import { useToast } from '../../src/composables/useToast';
+import { definirFonteParaTeste, useRiscosStore } from '../../src/stores/riscosStore';
+import { useAuthStore, PERFIS_DEMO_ICMBIO } from '../../src/stores/authStore';
+import { useDarStore } from '../../src/stores/darStore';
+import { criarFonteDemonstracao, publicarDarParaTeste } from '../../src/services/dados/fonteDemonstracao';
+import type { EtapaDar } from '../../src/services/dados/tipos';
+import type { PapelGovernanca } from '../../src/types/radar.types';
 import { simularImpactoDar, resumirImpactoDar } from '../../src/utils/darImpacto';
 import DeclaracaoApetiteDarView from '../../src/views/DeclaracaoApetiteDarView.vue';
 
 // Operacional (apetite Moderado): o RADAR-2026-003 tem residual 8,4 (Médio) e NÃO é Crítico.
 // Baixar o apetite para Baixo é o que o faz passar a Crítico (a prévia deve avisar).
 const OPERACIONAL = 2;
-const LEGAL = 4; // categoria de apetite Baixo, sem riscos na demonstração
 
 describe('simularImpactoDar', () => {
   beforeEach(async () => {
     setActivePinia(createPinia());
-    // A store agora lê da fonte de dados (assíncrona): carregamos antes de cada teste.
     await useRiscosStore().carregar();
   });
+  afterEach(() => definirFonteParaTeste(null));
 
   it('prevê que o RADAR-2026-003 passa a ser Crítico se o apetite de Operacional baixar para Baixo', () => {
     const store = useRiscosStore();
@@ -40,13 +45,17 @@ describe('simularImpactoDar', () => {
     expect(resumirImpactoDar(impacto)).toBe('1 risco passa a ser Crítico.');
   });
 
-  it('a prévia bate com o que a store aplica (mesma regra oficial)', async () => {
+  it('a prévia bate com o que a DAR aplica quando o apetite muda (mesma regra oficial)', async () => {
+    const fonte = criarFonteDemonstracao('normal');
+    definirFonteParaTeste(fonte);
     const store = useRiscosStore();
+    await store.carregar();
     for (const apetite of ['baixo', 'moderado', 'pendente_dar'] as const) {
       const previsto = simularImpactoDar(store.riscos, OPERACIONAL, apetite);
       const esperadoCriticos = store.riscos.filter((r) => r.categoriaId === OPERACIONAL && r.statusCritico === 'sim').length
         + previsto.passamACriticos.length - previsto.deixamDeSerCriticos.length;
-      await store.alterarApetiteCategoriaDAR(OPERACIONAL, apetite);
+      publicarDarParaTeste(fonte, OPERACIONAL, apetite);
+      await store.carregar();
       const real = store.riscos.filter((r) => r.categoriaId === OPERACIONAL && r.statusCritico === 'sim').length;
       expect(real).toBe(esperadoCriticos);
     }
@@ -60,19 +69,23 @@ describe('simularImpactoDar', () => {
   });
 });
 
-describe('Página Apetite (DAR)', () => {
-  beforeEach(async () => {
+describe('Página Apetite (DAR) — P-01', () => {
+  beforeEach(() => {
     setActivePinia(createPinia());
-    // A store agora lê da fonte de dados (assíncrona): carregamos antes de cada teste.
-    await useRiscosStore().carregar();
     document.body.innerHTML = '';
   });
+  afterEach(() => definirFonteParaTeste(null));
 
-  async function montar() {
+  /** Monta a tela como `papel`, com a minuta nº 2 da demonstração na etapa pedida. */
+  async function montar(papel: PapelGovernanca = 'cgov', etapa: Exclude<EtapaDar, 'publicada'> = 'minuta') {
+    useAuthStore().alternarPerfilDemo(papel);
+    definirFonteParaTeste(criarFonteDemonstracao('normal', { quemSou: () => PERFIS_DEMO_ICMBIO[papel], etapaMinutaDemo: etapa }));
+    await useRiscosStore().carregar();
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
         { path: '/dar', name: 'dar-apetite', component: DeclaracaoApetiteDarView },
+        { path: '/plano/publicacao', name: 'publicacao-dar-plano', component: { template: '<div />' } },
         ...['riscos-lista', 'ficha-bowtie-detalhe'].map((name) => ({ path: `/${name}/:id?`, name, component: { template: '<div />' } })),
       ],
     });
@@ -82,53 +95,116 @@ describe('Página Apetite (DAR)', () => {
     await flushPromises();
     return w;
   }
+  type Pagina = Awaited<ReturnType<typeof montar>>;
+  const abrirAba = async (w: Pagina, nome: string) => {
+    await w.findAll('[role="tab"]').find((b) => b.text().includes(nome))!.trigger('click');
+    await flushPromises();
+  };
+  const grupo = (w: Pagina, nome: string) => w.find(`[role="radiogroup"][aria-label="Apetite proposto para ${nome}"]`);
+  const botao = (w: Pagina, texto: string) => w.findAll('button').find((b) => b.text().includes(texto));
+  const dialogo = () => document.body.querySelector('[role="dialog"], [role="alertdialog"]');
 
-  const grupoPorCategoria = (w: Awaited<ReturnType<typeof montar>>, nome: string) =>
-    w.find(`[role="radiogroup"][aria-label="Apetite da categoria ${nome}"]`);
-  const grupoLegal = (w: Awaited<ReturnType<typeof montar>>) => grupoPorCategoria(w, 'Legal');
-
-  it('mostra as 8 categorias, cada uma com o controle de apetite rotulado', async () => {
-    const w = await montar();
+  it('aba Vigente: só leitura para todos (inclusive a CGOV), com a portaria e o texto fixo', async () => {
+    const w = await montar('cgov');
+    expect(w.findAll('[role="tab"]').map((t) => t.text())).toEqual(['Vigente', 'Proposta e rito']);
+    expect(w.findAll('[role="radiogroup"]')).toHaveLength(0);
     expect(w.findAll('.categoria')).toHaveLength(8);
-    expect(grupoLegal(w).exists()).toBe(true);
+    expect(w.text()).toContain('Portaria nº 000/2025 (exemplo), de 15/04/2025');
+    expect(w.text()).toContain('O apetite vigente só muda pela portaria da DAR. Para propor mudança, use a aba Proposta e rito.');
+    expect(w.findAll('input:not([disabled]), textarea:not([disabled])')).toHaveLength(0);
+    w.unmount();
   });
 
-  it('fora do perfil CGOV, os controles ficam desabilitados', async () => {
-    useAuthStore().alternarPerfilDemo('gestor');
-    const w = await montar();
-    expect(grupoLegal(w).findAll('button').every((b) => b.attributes('disabled') !== undefined)).toBe(true);
-    expect(w.text()).toContain('Só a CGOV');
+  it('aba Vigente sem portaria: mostra o selo "sem DAR publicada"', async () => {
+    const w = await montar('gestor');
+    useDarStore().situacao = { ...useDarStore().situacao!, portariaVigenteNumero: undefined, portariaVigenteData: undefined };
+    await flushPromises();
+    expect(w.text()).toContain('sem DAR publicada');
+    w.unmount();
   });
 
-  it('mudar o apetite abre a prévia; confirmar aplica; Desfazer volta', async () => {
-    const w = await montar();
-    const store = useRiscosStore();
-    const baixo = grupoPorCategoria(w, 'Operacional').findAll('button').find((b) => b.text().includes('Baixo'))!;
-    await baixo.trigger('click');
+  it('aba Proposta e rito: 5 etapas, a CGOV escolhe Baixo ou Moderado e vê a prévia; o vigente não muda', async () => {
+    const w = await montar('cgov');
+    await abrirAba(w, 'Proposta e rito');
+    const etapas = w.find('nav[aria-label="Etapas do rito da DAR"]');
+    expect(etapas.findAll('li')).toHaveLength(5);
+    expect(etapas.find('[aria-current="step"]').text()).toContain('Minuta da CGOV');
+    expect(etapas.findAll('button')).toHaveLength(0); // etapas só informam (não navegam)
+
+    const legal = grupo(w, 'Legal');
+    expect(legal.findAll('button').map((b) => b.text())).toEqual(['Baixo', 'Moderado']);
+    await legal.findAll('button').find((b) => b.text() === 'Moderado')!.trigger('click');
     await flushPromises();
+    expect(dialogo()!.textContent).toContain('Efeito se a minuta for publicada');
+    expect(useRiscosStore().categorias.find((c) => c.nome === 'Legal')!.apetiteDeclarado).toBe('baixo');
+    w.unmount();
+  });
 
-    // A janela de prévia está aberta e o apetite AINDA não mudou.
-    const dialogo = document.body.querySelector('[role="dialog"]')!;
-    expect(dialogo.textContent).toContain('1 risco passa a ser Crítico');
-    expect(store.categorias.find((c) => c.id === OPERACIONAL)!.apetiteDeclarado).toBe('moderado');
-
-    // Confirmar
-    const confirmar = [...dialogo.querySelectorAll('button')].find((b) => b.textContent?.includes('Mudar apetite'))!;
-    confirmar.click();
+  it('a prévia avisa o risco que passaria a Crítico; "Salvar minuta" grava só a minuta', async () => {
+    const w = await montar('cgov');
+    await abrirAba(w, 'Proposta e rito');
+    // A minuta nº 2 já propõe Operacional "baixo": a coluna de efeito mostra +1.
+    expect(w.find('.efeito[data-categoria="2"]').text()).toContain('+1');
+    await grupo(w, 'Legal').findAll('button').find((b) => b.text() === 'Moderado')!.trigger('click');
     await flushPromises();
-    expect(store.categorias.find((c) => c.id === OPERACIONAL)!.apetiteDeclarado).toBe('baixo');
-    expect(store.riscos.find((r) => r.codigoRadar === 'RADAR-2026-003')!.statusCritico).toBe('sim');
+    [...dialogo()!.querySelectorAll('button')].find((b) => b.textContent?.includes('Usar na minuta'))!.click();
+    await flushPromises();
+    await botao(w, 'Salvar minuta')!.trigger('click');
+    await flushPromises();
+    expect(useDarStore().situacao!.categorias.find((c) => c.categoriaId === 4)!.apetiteProposto).toBe('moderado');
+    expect(useRiscosStore().categorias.find((c) => c.id === 4)!.apetiteDeclarado).toBe('baixo');
+    w.unmount();
+  });
 
-    // Aviso fixo: os riscos aprovados da categoria foram recalculados (e relidos).
-    expect(w.text()).toContain('Os riscos aprovados da categoria foram recalculados pelo RADAR; os que passaram a Crítico voltaram para homologação.');
+  it('"Encaminhar ao CTGRIC" pede a data e avisa que o Plano segue por fora; depois a minuta trava', async () => {
+    const w = await montar('cgov');
+    await abrirAba(w, 'Proposta e rito');
+    await botao(w, 'Encaminhar ao CTGRIC')!.trigger('click');
+    await flushPromises();
+    const d = dialogo()!;
+    expect(d.textContent).toContain('O Plano de Gestão de Riscos segue por fora até a tela P-04');
+    expect(d.querySelector('input[type="date"]')).not.toBeNull();
+    [...d.querySelectorAll('button')].find((b) => b.textContent?.includes('Encaminhar'))!.click();
+    await flushPromises();
+    expect(useDarStore().situacao!.etapa).toBe('no_ctgric');
+    expect(w.findAll('[role="radiogroup"]').every((g) => g.findAll('button').every((b) => b.attributes('disabled') !== undefined)))
+      .toBe(true);
+    w.unmount();
+  });
 
-    // Desfazer pelo aviso
-    const { toasts } = useToast();
-    const aviso = toasts.value[toasts.value.length - 1];
-    aviso.acao!.executar();
-    await flushPromises(); // o Desfazer também vai à fonte de dados (assíncrono)
-    expect(store.categorias.find((c) => c.id === OPERACIONAL)!.apetiteDeclarado).toBe('moderado');
-    expect(store.riscos.find((r) => r.codigoRadar === 'RADAR-2026-003')!.statusCritico).toBe('nao');
+  it('fora da CGOV, a aba Proposta e rito é só leitura', async () => {
+    const w = await montar('gestor');
+    await abrirAba(w, 'Proposta e rito');
+    expect(w.findAll('[role="radiogroup"] button').every((b) => b.attributes('disabled') !== undefined)).toBe(true);
+    expect(botao(w, 'Salvar minuta')).toBeUndefined();
+    expect(botao(w, 'Encaminhar ao CTGRIC')).toBeUndefined();
+    expect(w.text()).toContain('Só a CGOV monta, salva e encaminha a minuta.');
+    w.unmount();
+  });
+
+  it('no CTGRIC: minuta travada, P-05 desabilitada e link para a P-10', async () => {
+    const w = await montar('cgov', 'no_ctgric');
+    await abrirAba(w, 'Proposta e rito');
+    expect(w.find('nav[aria-label="Etapas do rito da DAR"] [aria-current="step"]').text()).toContain('Manifestação do CTGRIC');
+    expect(botao(w, 'Salvar minuta')).toBeUndefined();
+    const p05 = w.findAll('button').find((b) => b.text().includes('Registrar na tela do rito (P-05)'))!;
+    expect(p05.attributes('disabled')).toBeDefined();
+    const p10 = w.findAll('a').find((a) => a.text().includes('Registrar publicação (P-10)'))!;
+    expect(p10.attributes('href')).toBe('/plano/publicacao');
+    w.unmount();
+  });
+
+  it('nas ressalvas: "dia N de 10" e, passado o prazo, um aviso que não bloqueia', async () => {
+    const w = await montar('cgov', 'ressalvas');
+    await abrirAba(w, 'Proposta e rito');
+    expect(w.text()).toMatch(/Dia 4 de 10 dias úteis/);
+    expect(w.findAll('[role="radiogroup"] button').some((b) => b.attributes('disabled') === undefined)).toBe(true);
+    const dar = useDarStore();
+    dar.situacao = { ...dar.situacao!, diaPrazo: 12, dentroPrazo: false };
+    await flushPromises();
+    expect(w.text()).toMatch(/Dia 12 de 10 dias úteis/);
+    expect(w.text()).toContain('O prazo de 10 dias úteis para incorporar as ressalvas passou.');
+    expect(botao(w, 'Salvar minuta')!.attributes('disabled')).toBeUndefined();
     w.unmount();
   });
 });
