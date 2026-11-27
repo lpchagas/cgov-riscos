@@ -40,6 +40,7 @@ import {
   objetoDoBanco,
   processoDoBanco,
   riscoDoBanco,
+  situacaoDarDoBanco,
   unidadeDoBanco,
   type LinhaBanco,
 } from './conversores';
@@ -540,6 +541,65 @@ export function criarFonteSupabase(cliente: SupabaseClient): FonteDados {
         await cliente.from('categorias_risco').update({ justificativa_dar: texto }).eq('id', categoriaId).select('id'),
       );
       exigirLinhas(linhas, 'Só a CGOV altera a Declaração de Apetite a Riscos (DAR).', 'permissao');
+    },
+
+    // -----------------------------------------------------------------------
+    // Rito da DAR (LAC-08, migração 20261127001). Só a CGOV grava (as RPCs
+    // conferem); as mensagens de recusa já vêm em português e o tradutor de
+    // erros só tira o prefixo "RADAR:".
+    // -----------------------------------------------------------------------
+    /**
+     * Lê a visão `dar_situacao` (uma linha só) e, da minuta que ela mostra, as
+     * categorias propostas e os eventos do rito (na ordem em que aconteceram).
+     */
+    async lerSituacaoDar() {
+      const { data, error } = await cliente.from('dar_situacao').select('*').maybeSingle();
+      if (error) throw traduzirErroBanco(error);
+      if (!data) return null;
+      const linha = data as LinhaBanco;
+      const minuta = String(linha.minuta_id);
+      const [categorias, eventos] = await Promise.all([
+        lerFilhosPorIds('dar_minuta_categorias', 'minuta_id', [minuta], ['categoria_id']),
+        lerFilhosPorIds('dar_rito_eventos', 'minuta_id', [minuta], ['id']),
+      ]);
+      return situacaoDarDoBanco(linha, categorias, eventos);
+    },
+
+    async salvarMinutaDar(categorias) {
+      conferir(
+        await cliente.rpc('salvar_minuta_dar', {
+          p: {
+            // Sem `justificativa` (undefined), a chave nem vai: o banco mantém a que já
+            // estava. Para apagar, mande '' (o banco grava nulo).
+            categorias: categorias.map((c) => ({
+              categoria_id: c.categoriaId,
+              apetite_proposto: c.apetiteProposto,
+              ...(c.justificativa !== undefined ? { justificativa: c.justificativa } : {}),
+            })),
+          },
+        }),
+      );
+    },
+
+    async encaminharMinutaDarCtgric(data) {
+      conferir(await cliente.rpc('encaminhar_minuta_dar_ctgric', { p_data: data }));
+    },
+
+    async registrarPortariaDar(p) {
+      conferir(
+        await cliente.rpc('registrar_portaria_dar', { p_numero: p.numero, p_data: p.data, p_link: p.link ?? null }),
+      );
+    },
+
+    async retificarPortariaDar(p) {
+      conferir(
+        await cliente.rpc('retificar_portaria_dar', {
+          p_numero: p.numero,
+          p_data: p.data,
+          p_link: p.link ?? null,
+          p_motivo: p.motivo,
+        }),
+      );
     },
   };
 }

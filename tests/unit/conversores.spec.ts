@@ -11,6 +11,7 @@
 import { describe, it, expect } from 'vitest';
 import fixture from './fixtures/banco/riscoCofis.json';
 import {
+  situacaoDarDoBanco,
   acoesDoBanco,
   alertaKriDoBanco,
   categoriaDoBanco,
@@ -649,5 +650,52 @@ describe('comunicacaoDoBanco (LAC-04)', () => {
     expect(c).toMatchObject({ unidadeId: 'u1', supre: ['I', 'II'], alertaId: 'a1', riscoIds: ['r1'], prazoDiasUteis: 2, noPrazo: true, situacao: 'nova' });
     expect(c.providencias).toBeUndefined();
     expect(c.cienciaCgovEm).toBeUndefined();
+  });
+});
+
+describe('situacaoDarDoBanco (LAC-08)', () => {
+  it('traduz a linha da visão dar_situacao, as categorias e os eventos', () => {
+    const s = situacaoDarDoBanco(
+      {
+        minuta_id: 'm2', minuta_numero: 2, etapa: 'ressalvas',
+        data_encaminhada_ctgric: '2026-11-02', data_manifestacao_ctgric: '2026-11-10', resultado_ctgric: 'com_ressalvas',
+        data_encaminhada_cig: null, data_deliberacao_cig: null, resultado_cig: null,
+        portaria_numero: null, portaria_data: null, portaria_link: null,
+        dia_prazo: 12, dentro_prazo: false,
+        portaria_vigente_numero: '000/2025 (exemplo)', portaria_vigente_data: '2025-04-15', portaria_vigente_link: null,
+      },
+      [
+        { minuta_id: 'm2', categoria_id: 2, apetite_proposto: 'baixo', justificativa: 'Proposta.' },
+        { minuta_id: 'm2', categoria_id: 9, apetite_proposto: 'pendente_dar', justificativa: null },
+      ],
+      [
+        { id: 7, minuta_id: 'm2', tipo: 'portaria_retificada', data_evento: '2026-11-27', resultado: null,
+          observacao: null, antes: { numero: '1', data_publicacao: '2026-11-20', link: null },
+          depois: { numero: '1', data_publicacao: '2026-11-19', link: null }, motivo: 'Data errada.',
+          registrado_por: 'u1', registrado_em: '2026-11-27T10:00:00+00:00' },
+      ],
+    );
+    expect(s).toMatchObject({
+      minutaId: 'm2', minutaNumero: 2, etapa: 'ressalvas', resultadoCtgric: 'com_ressalvas',
+      dataManifestacaoCtgric: '2026-11-10', diaPrazo: 12, dentroPrazo: false,
+      portariaVigenteNumero: '000/2025 (exemplo)', portariaVigenteData: '2025-04-15',
+    });
+    expect(s.dataEncaminhadaCig).toBeUndefined();
+    expect(s.portariaNumero).toBeUndefined();
+    expect(s.categorias).toEqual([
+      { categoriaId: 2, apetiteProposto: 'baixo', justificativa: 'Proposta.' },
+      { categoriaId: 9, apetiteProposto: 'pendente_dar', justificativa: undefined },
+    ]);
+    expect(s.eventos[0]).toMatchObject({
+      id: 7, tipo: 'portaria_retificada', motivo: 'Data errada.', registradoPor: 'u1',
+      antes: { numero: '1', dataPublicacao: '2026-11-20' }, depois: { dataPublicacao: '2026-11-19' },
+    });
+    expect(s.eventos[0].resultado).toBeUndefined();
+  });
+
+  it('fora de "ressalvas" não há prazo', () => {
+    const s = situacaoDarDoBanco({ minuta_id: 'm1', minuta_numero: 1, etapa: 'publicada', dia_prazo: null, dentro_prazo: null }, [], []);
+    expect(s.diaPrazo).toBeUndefined();
+    expect(s.dentroPrazo).toBeUndefined();
   });
 });

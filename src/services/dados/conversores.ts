@@ -41,7 +41,15 @@ import {
   textoDoControleSemMarcador,
   type LinhaImportadaSkill,
 } from '../../utils/importadorSkillMarkdown';
-import type { EventoAuditoria, EventoFluxo, FichaParaSalvar } from './tipos';
+import type {
+  CategoriaMinutaDar,
+  DadosPortariaDar,
+  EventoAuditoria,
+  EventoFluxo,
+  EventoRitoDar,
+  FichaParaSalvar,
+  SituacaoDar,
+} from './tipos';
 
 /** Uma linha qualquer vinda do banco (as chaves são os nomes das colunas). */
 export type LinhaBanco = Record<string, unknown>;
@@ -760,5 +768,69 @@ export function fichaDaSkillParaSalvar(
     // LAC-03: só o NOME do KRI sugerido. Nenhum outro valor é inventado: a unidade completa
     // fórmula, fonte, periodicidade, limite e responsável na ficha (o risco crítico exige KRI completo).
     kris: item.kriSugerido ? [{ nomeIndicador: item.kriSugerido }] : [],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Rito da DAR (LAC-08)
+// ---------------------------------------------------------------------------
+/** antes/depois da retificação (jsonb) → camelCase. Ex.: { data_publicacao: '2026-11-20' } → { dataPublicacao: '2026-11-20' } */
+function portariaDoJson(v: unknown): DadosPortariaDar | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const o = v as LinhaBanco;
+  return { numero: texto(o.numero), dataPublicacao: texto(o.data_publicacao), link: textoOpcional(o.link) };
+}
+
+/** Uma linha de `dar_rito_eventos`. */
+export function eventoRitoDarDoBanco(l: LinhaBanco): EventoRitoDar {
+  return {
+    id: Number(l.id),
+    tipo: texto(l.tipo) as EventoRitoDar['tipo'],
+    dataEvento: texto(l.data_evento),
+    resultado: textoOpcional(l.resultado) as EventoRitoDar['resultado'],
+    observacao: textoOpcional(l.observacao),
+    antes: portariaDoJson(l.antes),
+    depois: portariaDoJson(l.depois),
+    motivo: textoOpcional(l.motivo),
+    registradoPor: textoOpcional(l.registrado_por),
+    registradoEm: texto(l.registrado_em),
+  };
+}
+
+/** Uma linha de `dar_minuta_categorias`. */
+export function categoriaMinutaDarDoBanco(l: LinhaBanco): CategoriaMinutaDar {
+  return {
+    categoriaId: Number(l.categoria_id),
+    apetiteProposto: texto(l.apetite_proposto) as CategoriaMinutaDar['apetiteProposto'],
+    justificativa: textoOpcional(l.justificativa),
+  };
+}
+
+/**
+ * A linha da visão `dar_situacao` + as categorias da minuta + os eventos.
+ * Valores nulos viram `undefined` (a tela testa "tem ou não tem").
+ * Ex.: { etapa: 'ressalvas', dia_prazo: 12, dentro_prazo: false } → { etapa: 'ressalvas', diaPrazo: 12, dentroPrazo: false }
+ */
+export function situacaoDarDoBanco(l: LinhaBanco, categorias: LinhaBanco[], eventos: LinhaBanco[]): SituacaoDar {
+  return {
+    minutaId: texto(l.minuta_id),
+    minutaNumero: Number(l.minuta_numero),
+    etapa: texto(l.etapa) as SituacaoDar['etapa'],
+    dataEncaminhadaCtgric: textoOpcional(l.data_encaminhada_ctgric),
+    dataManifestacaoCtgric: textoOpcional(l.data_manifestacao_ctgric),
+    resultadoCtgric: textoOpcional(l.resultado_ctgric) as SituacaoDar['resultadoCtgric'],
+    dataEncaminhadaCig: textoOpcional(l.data_encaminhada_cig),
+    dataDeliberacaoCig: textoOpcional(l.data_deliberacao_cig),
+    resultadoCig: textoOpcional(l.resultado_cig) as SituacaoDar['resultadoCig'],
+    portariaNumero: textoOpcional(l.portaria_numero),
+    portariaData: textoOpcional(l.portaria_data),
+    portariaLink: textoOpcional(l.portaria_link),
+    diaPrazo: numeroOpcional(l.dia_prazo),
+    dentroPrazo: l.dentro_prazo === null || l.dentro_prazo === undefined ? undefined : booleano(l.dentro_prazo),
+    portariaVigenteNumero: textoOpcional(l.portaria_vigente_numero),
+    portariaVigenteData: textoOpcional(l.portaria_vigente_data),
+    portariaVigenteLink: textoOpcional(l.portaria_vigente_link),
+    categorias: categorias.map(categoriaMinutaDarDoBanco),
+    eventos: eventos.map(eventoRitoDarDoBanco),
   };
 }

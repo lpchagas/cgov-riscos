@@ -175,6 +175,102 @@ export interface EventoFluxo {
   criadoEm: string;
 }
 
+// ---------------------------------------------------------------------------
+// Rito da DAR (LAC-08): minuta → CTGRIC → CIG → portaria
+// ---------------------------------------------------------------------------
+/**
+ * Etapa da minuta da DAR, na ordem do rito (migração 20261127001):
+ *   minuta → no_ctgric → (ressalvas →) no_cig → aprovada_cig → publicada
+ * Ex.: o CTGRIC se manifestou "com ressalvas" → 'ressalvas' (a CGOV ajusta e
+ * encaminha ao CIG); o CIG reprovou → volta a 'minuta'.
+ */
+export type EtapaDar = 'minuta' | 'no_ctgric' | 'ressalvas' | 'no_cig' | 'aprovada_cig' | 'publicada';
+
+/** Resultado da manifestação do CTGRIC. */
+export type ResultadoCtgricDar = 'favoravel' | 'com_ressalvas' | 'desfavoravel';
+/** Resultado da deliberação do CIG. */
+export type ResultadoCigDar = 'aprovada' | 'reprovada';
+
+/** Os dados da portaria (como estão, ou como ficaram depois de uma retificação). */
+export interface DadosPortariaDar {
+  numero: string;
+  /** Data de publicação, 'aaaa-mm-dd'. */
+  dataPublicacao: string;
+  link?: string;
+}
+
+/**
+ * Um passo do rito (tabela `dar_rito_eventos`, imutável). É o histórico da P-10
+ * e a linha do tempo da P-01.
+ * Ex.: { tipo: 'portaria_retificada', dataEvento: '2026-11-27', motivo: 'Data errada.',
+ *        antes: { numero: '1/2026', dataPublicacao: '2026-11-20' }, depois: { ..., dataPublicacao: '2026-11-19' } }
+ */
+export interface EventoRitoDar {
+  id: number;
+  tipo:
+    | 'encaminhada_ctgric'
+    | 'manifestacao_ctgric'
+    | 'encaminhada_cig'
+    | 'deliberacao_cig'
+    | 'portaria_registrada'
+    | 'portaria_retificada';
+  dataEvento: string;
+  resultado?: ResultadoCtgricDar | ResultadoCigDar;
+  observacao?: string;
+  antes?: DadosPortariaDar;
+  depois?: DadosPortariaDar;
+  motivo?: string;
+  /** Quem registrou (id do usuário; no rito, sempre a CGOV). */
+  registradoPor?: string;
+  registradoEm: string;
+}
+
+/** O apetite PROPOSTO de uma categoria na minuta (o vigente fica na categoria). */
+export interface CategoriaMinutaDar {
+  categoriaId: number;
+  apetiteProposto: ApetiteDeclarado;
+  justificativa?: string;
+}
+
+/**
+ * A situação do rito (visão `dar_situacao`): a minuta em andamento ou, se não
+ * houver, a última publicada; as datas da rodada atual; a portaria desta minuta e
+ * a portaria VIGENTE; e o prazo de 10 dias úteis, só na etapa 'ressalvas'.
+ * Ex.: { minutaNumero: 2, etapa: 'ressalvas', diaPrazo: 4, dentroPrazo: true,
+ *        portariaVigenteNumero: '000/2025 (exemplo)', ... }
+ */
+export interface SituacaoDar {
+  minutaId: string;
+  minutaNumero: number;
+  etapa: EtapaDar;
+  dataEncaminhadaCtgric?: string;
+  dataManifestacaoCtgric?: string;
+  resultadoCtgric?: ResultadoCtgricDar;
+  dataEncaminhadaCig?: string;
+  dataDeliberacaoCig?: string;
+  resultadoCig?: ResultadoCigDar;
+  portariaNumero?: string;
+  portariaData?: string;
+  portariaLink?: string;
+  /** Dias úteis desde a manifestação do CTGRIC (só na etapa 'ressalvas'). */
+  diaPrazo?: number;
+  /** diaPrazo <= 10 (só na etapa 'ressalvas'). Passar de 10 é aviso, não bloqueio. */
+  dentroPrazo?: boolean;
+  portariaVigenteNumero?: string;
+  portariaVigenteData?: string;
+  portariaVigenteLink?: string;
+  categorias: CategoriaMinutaDar[];
+  eventos: EventoRitoDar[];
+}
+
+/** O que a P-10 manda para registrar a portaria. Ex.: { numero: '12/2026', data: '2026-11-27' } */
+export interface NovaPortariaDar {
+  numero: string;
+  /** 'aaaa-mm-dd'; nem futura nem anterior à deliberação do CIG. */
+  data: string;
+  link?: string;
+}
+
 /** A "tomada" comum às duas fontes (demonstração e Supabase). */
 export interface FonteDados {
   /** Riscos do alcance da pessoa (com filhos), objetos, categorias, unidades e processos. */
@@ -228,6 +324,18 @@ export interface FonteDados {
   // DAR (Declaração de Apetite a Riscos):
   alterarApetite(categoriaId: number, apetite: ApetiteDeclarado): Promise<void>;
   alterarJustificativa(categoriaId: number, texto: string): Promise<void>;
+
+  // Rito da DAR (LAC-08). Só a CGOV grava; todos com perfil leem.
+  /** A situação do rito, com as categorias da minuta e os eventos. `null` = não há minuta nenhuma. */
+  lerSituacaoDar(): Promise<SituacaoDar | null>;
+  /** Cria a minuta (se não houver) ou atualiza a que está em andamento (etapas 'minuta' e 'ressalvas'). */
+  salvarMinutaDar(categorias: CategoriaMinutaDar[]): Promise<void>;
+  /** 'minuta' → 'no_ctgric'. `data` = 'aaaa-mm-dd', não futura. */
+  encaminharMinutaDarCtgric(data: string): Promise<void>;
+  /** 'aprovada_cig' → 'publicada'. É aqui que o apetite passa a valer (e os riscos são reavaliados). */
+  registrarPortariaDar(p: NovaPortariaDar): Promise<void>;
+  /** Corrige a última portaria publicada, com motivo. NÃO muda o apetite nem a criticidade. */
+  retificarPortariaDar(p: NovaPortariaDar & { motivo: string }): Promise<void>;
 
   // Leituras de histórico:
   lerAuditoria(f: FiltrosAuditoria, limite?: number): Promise<EventoAuditoria[]>;
