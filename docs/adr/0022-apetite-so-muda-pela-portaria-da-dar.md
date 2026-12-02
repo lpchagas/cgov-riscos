@@ -71,8 +71,10 @@ a homologação): o apetite valia sem CTGRIC, sem CIG e sem portaria, e nada fic
   migração e a republicação do front têm de sair **juntas**, com autorização a cada passo.
 - A CGOV perde o atalho de mudar o apetite na hora: até a P-05, a manifestação do CTGRIC e a deliberação do CIG
   entram por SQL/RPC.
-- Os apetites gravados antes voltam a "Pendente de DAR" até a primeira portaria; só o residual Médio muda de
-  situação, e o Médio aprovado com "Aceitar" volta à unidade pela trava da LAC-13.
+- Os apetites gravados antes voltam a "Pendente de DAR" até a primeira portaria. A reavaliação dos aprovados (na
+  conversão e na portaria) aplica antes a trava da LAC-13 e da LAC-03: o risco que não passa nela (sem tratamento ou
+  sem KRI completo, e crítico ou com DAR pendente) volta à **unidade** (`devolvido_mudanca_dar`), mesmo que já fosse
+  crítico, e isso vale também para Alto e Extremo; só o que passa na trava e passa a ser crítico volta à homologação.
 
 ## Alternativas consideradas
 

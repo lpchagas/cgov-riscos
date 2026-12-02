@@ -424,7 +424,7 @@ erDiagram
       retificação, para o histórico não se perder; são imutáveis (gatilho contra `UPDATE`, `DELETE` e
       `TRUNCATE`), então não podem ficar desatualizadas, e a 1FN está conforme como nas demais colunas `jsonb`
       de trilha (`auditoria_log`).
-    - `dar_portarias`: `minuta_id → todas`; sem coluna que dependa de outra fora da chave. `prazo` e
+    - `dar_portarias`: `minuta_id → todas`; sem coluna que dependa de outra fora da chave. `dia_prazo` e
       `dentro_prazo` saem da visão `dar_situacao`, não são gravados.
 
 ## 4. Cartões criados no Kanban

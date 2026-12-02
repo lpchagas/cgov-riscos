@@ -306,7 +306,7 @@ Criada pela migração `20261127001` (LAC-08, [[0022-apetite-so-muda-pela-portar
 | `dar_minuta_categorias` | `minuta_id` | `uuid` | não | chave primária (com `categoria_id`); chave estrangeira para `dar_minutas` | Minuta a que a linha pertence. | RN-061 | não |
 | `dar_minuta_categorias` | `categoria_id` | `integer` | não | chave primária (com `minuta_id`); chave estrangeira para `categorias_risco` | Categoria do Quadro 2. | RN-015 | não |
 | `dar_minuta_categorias` | `apetite_proposto` | `text` | não | `baixo`, `moderado`, `pendente_dar` | Apetite **proposto** para a categoria; o vigente continua em `categorias_risco.apetite_declarado` até a portaria. Só muda nas etapas `minuta` e `ressalvas`. | RN-055, RN-056 | não |
-| `dar_minuta_categorias` | `justificativa` | `text` | sim | — | Justificativa da proposta. | — | não |
+| `dar_minuta_categorias` | `justificativa` | `text` | sim | — | Justificativa da proposta. | — | pode conter (texto livre) |
 
 ### `dar_rito_eventos`
 
@@ -319,10 +319,10 @@ Histórico **imutável** do rito: o banco recusa `UPDATE` e `DELETE` até para o
 | `dar_rito_eventos` | `tipo` | `text` | não | `encaminhada_ctgric`, `manifestacao_ctgric`, `encaminhada_cig`, `deliberacao_cig`, `portaria_registrada`, `portaria_retificada` | Passo do rito. | RN-057, RN-060, RN-061 | não |
 | `dar_rito_eventos` | `data_evento` | `date` | não | finita e a partir de 2000-01-01; nunca futura, e nunca anterior à do passo anterior (conferido pela RPC) | Data do passo. | RN-066 | não |
 | `dar_rito_eventos` | `resultado` | `text` | sim | só na manifestação do CTGRIC (`favoravel`, `com_ressalvas`, `desfavoravel`) e na deliberação do CIG (`aprovada`, `reprovada`); nos demais, vazio | Resultado do colegiado. | RN-057, RN-061, RN-070 | não |
-| `dar_rito_eventos` | `observacao` | `text` | sim | — | Observação da CGOV sobre o passo. | — | não |
+| `dar_rito_eventos` | `observacao` | `text` | sim | — | Observação da CGOV sobre o passo. | — | pode conter (texto livre) |
 | `dar_rito_eventos` | `antes` | `jsonb` | sim | só em `portaria_retificada` | Dados da portaria antes da retificação (número, data e link). | RN-060 | não |
 | `dar_rito_eventos` | `depois` | `jsonb` | sim | só em `portaria_retificada` | Dados da portaria depois da retificação. | RN-060 | não |
-| `dar_rito_eventos` | `motivo` | `text` | sim | obrigatório e não vazio em `portaria_retificada`; vazio nos demais | Por que a CGOV retificou o registro. | RN-060 | não |
+| `dar_rito_eventos` | `motivo` | `text` | sim | obrigatório e não vazio em `portaria_retificada`; vazio nos demais | Por que a CGOV retificou o registro. | RN-060 | pode conter (texto livre) |
 | `dar_rito_eventos` | `registrado_por` | `uuid` | sim | padrão: `auth.uid()` | Conta da CGOV que registrou o passo (sem chave estrangeira). | — | sim (identifica a pessoa) |
 | `dar_rito_eventos` | `registrado_em` | `timestamptz` | não | padrão: agora | Quando o passo foi registrado. | — | não |
 

@@ -25,16 +25,16 @@ CGOV, como Secretaria-Executiva. O Presidente do ICMBio **não usa o sistema**: 
 
 1. O Presidente publica a DAR por portaria e o ato de aprovação do Plano (fora do sistema) (RN-060).
 2. A CGOV registra o número, a data e o link da portaria que publica a DAR, na página `/plano/publicacao` (P-10; RF-130; `130` §3.3).
-3. A CGOV registra o número e a data do ato que aprova o Plano.
-4. O sistema passa a aplicar o apetite da DAR publicada ao cálculo da criticidade e reavalia os riscos aprovados das categorias que mudaram (RN-054).
+3. O sistema passa a aplicar o apetite da DAR publicada ao cálculo da criticidade e reavalia os riscos aprovados das categorias que mudaram (RN-054), **já nesse registro da portaria**, sem esperar o ato do Plano (`registrar_portaria_dar`).
+4. A CGOV registra o número e a data do ato que aprova o Plano.
 5. O sistema marca a versão aprovada do Plano como vigente.
 6. A CGOV divulga o Plano na intranet e em transparência ativa, resguardadas as informações com restrição de acesso da Lei nº 12.527/2011, em até 10 dias úteis (RN-075, RN-066); o sistema registra a divulgação.
 
 ## Fluxos alternativos e de exceção
 
 - 1a. O Presidente não tem prazo para publicar (alerta F5-11, prazo do Presidente aberto): enquanto não há registro da portaria, o apetite vigente continua o anterior.
-- 3a. Falta o modelo de portaria que aprova o Plano no Anexo III (alerta F5-08b, aberto): a CGOV registra o ato que tiver sido publicado.
-- 4a. Um risco aprovado passa a ser crítico com o novo apetite: volta à homologação ([[UC-10-homologar-risco]], exceção 1a); sem homologador efetivo, só a CGOV o devolve ([[UC-11-devolver-risco-para-ajuste]], exceção 3d).
+- 3a. Um risco aprovado passa a ser crítico com o novo apetite: se passa na trava do risco crítico, volta à homologação ([[UC-10-homologar-risco]], exceção 1a); se não passa (sem tratamento ou sem KRI completo), volta à unidade (`devolvido_mudanca_dar`); sem homologador efetivo, só a CGOV o devolve ([[UC-11-devolver-risco-para-ajuste]], exceção 3d).
+- 4a. Falta o modelo de portaria que aprova o Plano no Anexo III (alerta F5-08b, aberto): a CGOV registra o ato que tiver sido publicado.
 - 6a. Há informações com restrição de acesso no Plano: elas não são divulgadas (RN-075).
 - 2a. Número ou data inválidos (vazio, data futura ou anterior à deliberação do CIG) ou link sem endereço depois de `http(s)://`: o registro é recusado, com o motivo em português no campo (`130` §3.2). Clique duplo: o 2º registro acha a minuta já publicada e é recusado (`130` §3.4).
 - 2b. A CGOV errou um dado da portaria: **Retificar**, com o motivo obrigatório. A retificação corrige o registro, guarda o antes e o depois no histórico e **não** muda o apetite nem a criticidade (`130` §3.5). A portaria anterior fica intacta (`130` §3.6); a retificação diz de qual minuta é, e, se a vigente já for outra, o banco recusa (`publicacaoPagina.spec.ts` "a retificação guarda a minuta que a pessoa viu: se a vigente mudar, o banco recusa"); a data não pode passar para depois do primeiro passo de uma minuta posterior (`130` §3.7).

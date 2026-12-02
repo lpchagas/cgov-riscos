@@ -184,9 +184,11 @@ o fluxo do piloto tal como está no banco ([[FS-01-validacao-interna-risco]]).
 | RF-092 | O sistema deve guardar o apetite proposto pela CGOV como minuta da DAR, separado do apetite vigente. | Must | RN-061 | F3.03; LAC-08 | implementado — `130` §2.2 e §2.3 (a minuta é criada na 1ª vez e atualizada na 2ª, sem duplicar, e não mexe em `categorias_risco`); `darPagina.spec.ts` "a prévia avisa o risco que passaria a Crítico; "Salvar minuta" grava só a minuta"; `darStore.spec.ts` "trava `gravando` enquanto salva a minuta e relê a situação depois" | T |
 | RF-093 | O sistema deve aplicar o apetite da minuta ao cálculo da criticidade só depois de registrada a publicação da DAR por portaria do Presidente. | Must | RN-057, RN-060 | F3.11; F1.03; LAC-08 | implementado — `130` §1.4 (o `UPDATE` direto em `categorias_risco` é recusado, `42501`) e §3.3 (só o registro da portaria faz o apetite da minuta valer e reavaliar os riscos); `integracao/fonteSupabaseGravacao.spec.ts` "DAR (LAC-08): cgov@ percorre o rito e registra a portaria → risco aprovado relido com a criticidade nova"; `publicacaoPagina.spec.ts` "confirmar: o diálogo repete os dados e avisa da reavaliação; só então grava" | T |
 
-**Nota 3.** Hoje a gravação do apetite pela CGOV vale na hora, sem CTGRIC, CIG nem portaria (LAC-08, "bloqueia
-   homologação"). O RF-090 continua válido depois da correção (a CGOV é quem grava), mas o efeito sobre a
-   criticidade passa a depender do RF-093 e do registro do rito da DAR (RF-122, RF-124, RF-127 e RF-130).
+**Nota 3.** Até 2026-12-02 a gravação do apetite pela CGOV valia na hora, sem CTGRIC, CIG nem portaria (LAC-08,
+   "bloqueia homologação"). No código e no banco **local**, isso acabou: o apetite só muda pelo registro da portaria
+   (RF-093, RF-130), depois da minuta e do rito (RF-092, RF-122, RF-124 e RF-127); as RPCs existem, mas as telas do
+   CTGRIC e do CIG ainda faltam (P-05). Na **nuvem do piloto** a migração `20261127001` ainda não foi aplicada, e o
+   front publicado lá ainda grava o apetite direto. O RF-090 continua válido (a CGOV é quem grava).
 
 ## 7. Monitoramento/KRI
 
