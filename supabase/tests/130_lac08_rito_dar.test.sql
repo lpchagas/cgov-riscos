@@ -18,7 +18,7 @@ begin;
 
 \ir ajudantes.psql
 
-select plan(144);
+select plan(151);
 
 -- ============================================================================
 -- 1. Tabelas, visão, RLS e o fim do UPDATE direto (Task 1)
@@ -253,6 +253,28 @@ select lives_ok($$select public.salvar_minuta_dar('{"categorias": [{"categoria_i
 select is((select etapa || '/' || coalesce(data_encaminhada_ctgric::text, 'sem data')
              from public.dar_situacao), 'minuta/sem data',
           'a visão mostra a rodada nova (sem as datas da rodada reprovada)');
+select is((select data_reprovacao_cig::text || '|' || observacao_reprovacao_cig from public.dar_situacao),
+          :'d10' || '|Rever a categoria 2.',
+          'a visão mostra a reprovação do CIG (data e observação), mesmo na rodada nova');
+select is((select data_deliberacao_cig::text from public.dar_situacao), null::text,
+          'a deliberação da rodada atual continua vazia (a reprovação é outra coluna)');
+
+-- 2.9.1 A trilha de auditoria registra os passos do rito, com a CGOV como autora.
+-- (O objeto_id é nulo; por isso só a CGOV lê essas linhas, e é ela quem está aqui.)
+select is((select count(*)::int from public.auditoria_log
+            where tabela_afetada = 'dar_rito_eventos' and operacao = 'INSERT' and dados_novos ->> 'minuta_id' = :'m1'),
+          (select count(*)::int from public.dar_rito_eventos where minuta_id = :'m1'),
+          'auditoria: cada evento do rito virou 1 linha na trilha');
+select is((select count(*)::int from public.auditoria_log
+            where tabela_afetada = 'dar_minutas' and operacao = 'INSERT' and registro_id = :'m1'::uuid), 1,
+          'auditoria: a criação da minuta está na trilha, com o id da minuta');
+select ok((select count(*) from public.auditoria_log
+            where tabela_afetada = 'dar_minuta_categorias' and dados_novos ->> 'minuta_id' = :'m1') > 0,
+          'auditoria: as categorias da minuta estão na trilha');
+select ok(not exists (select 1 from public.auditoria_log
+                       where tabela_afetada like 'dar\_%' and usuario_id is distinct from :'u_cgov'::uuid
+                         and dados_novos ->> 'minuta_id' = :'m1'),
+          'auditoria: todas as linhas do rito da minuta têm a CGOV como autora');
 
 -- 2.10 Nova rodada: CTGRIC favorável vai direto ao CIG; o CIG aprova.
 select lives_ok(format($$select public.encaminhar_minuta_dar_ctgric(%L)$$, :'d9'), 'nova rodada: encaminha ao CTGRIC');
@@ -323,6 +345,9 @@ select lives_ok(format($$select public.registrar_portaria_dar('001/2026 (teste)'
                 'CGOV registra a portaria');
 select is((select etapa from public.dar_minutas where id = :'m1'), 'publicada', 'etapa: publicada');
 select is((select count(*)::int from public.dar_portarias where minuta_id = :'m1'), 1, 'a portaria da minuta foi gravada');
+select is((select count(*)::int from public.auditoria_log
+            where tabela_afetada = 'dar_portarias' and operacao = 'INSERT' and registro_id = :'m1'::uuid), 1,
+          'auditoria: a portaria registrada está na trilha, com o id da minuta');
 select is((select apetite_declarado || '/' || justificativa_dar from public.categorias_risco where id = 2),
           'baixo/Versão revista.', 'Operacional passa a "baixo", com a justificativa da minuta');
 select is((select apetite_declarado from public.categorias_risco where id = 3), 'moderado',

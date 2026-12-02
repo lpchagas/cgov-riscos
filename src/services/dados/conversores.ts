@@ -822,6 +822,8 @@ export function situacaoDarDoBanco(l: LinhaBanco, categorias: LinhaBanco[], even
     dataEncaminhadaCig: textoOpcional(l.data_encaminhada_cig),
     dataDeliberacaoCig: textoOpcional(l.data_deliberacao_cig),
     resultadoCig: textoOpcional(l.resultado_cig) as SituacaoDar['resultadoCig'],
+    dataReprovacaoCig: textoOpcional(l.data_reprovacao_cig),
+    observacaoReprovacaoCig: textoOpcional(l.observacao_reprovacao_cig),
     portariaNumero: textoOpcional(l.portaria_numero),
     portariaData: textoOpcional(l.portaria_data),
     portariaLink: textoOpcional(l.portaria_link),

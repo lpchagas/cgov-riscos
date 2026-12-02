@@ -249,6 +249,10 @@ export interface SituacaoDar {
   dataEncaminhadaCig?: string;
   dataDeliberacaoCig?: string;
   resultadoCig?: ResultadoCigDar;
+  /** Data da ÚLTIMA reprovação pelo CIG desta minuta (as datas acima são só da rodada atual). */
+  dataReprovacaoCig?: string;
+  /** Observação registrada nessa reprovação (ex.: "Rever a categoria 2."). */
+  observacaoReprovacaoCig?: string;
   portariaNumero?: string;
   portariaData?: string;
   portariaLink?: string;

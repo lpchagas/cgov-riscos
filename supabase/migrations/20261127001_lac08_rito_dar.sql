@@ -19,7 +19,8 @@
 --             do UPDATE direto em `categorias_risco`;
 --   Seção 4 — as RPCs da minuta, do CTGRIC e do CIG;
 --   Seção 5 — as RPCs da portaria e da retificação;
---   Seção 6 — a conversão dos apetites gravados sem portaria.
+--   Seção 6 — a conversão dos apetites gravados sem portaria;
+--   Seção 7 — a auditoria (trilha `auditoria_log`) das quatro tabelas do rito.
 --
 -- O que NÃO muda: os Quadros 6, 7 e 8, o gatilho de cálculo do risco e o
 -- gatilho `trg_categorias_dar_reavalia_aprovados`, que continua reavaliando os
@@ -237,6 +238,18 @@ passos AS (
     (SELECT ev.data_evento FROM ev WHERE ev.tipo = 'deliberacao_cig'     ORDER BY ev.id DESC LIMIT 1) AS data_deliberacao_cig,
     (SELECT ev.resultado   FROM ev WHERE ev.tipo = 'deliberacao_cig'     ORDER BY ev.id DESC LIMIT 1) AS resultado_cig
 ),
+reprovacao AS (
+  -- A ÚLTIMA reprovação do CIG desta minuta (as datas da rodada atual não a
+  -- mostram: elas só contam o que veio DEPOIS dela). Ex.: o CIG reprovou em
+  -- 10/03 com a observação "Rever a categoria 2." → a tela pode avisar que a
+  -- minuta voltou do CIG e por quê. Sem reprovação, as duas colunas ficam NULL.
+  SELECT e.data_evento, e.observacao
+    FROM public.dar_rito_eventos AS e
+    JOIN alvo AS a ON a.id = e.minuta_id
+   WHERE e.tipo = 'deliberacao_cig' AND e.resultado = 'reprovada'
+   ORDER BY e.id DESC
+   LIMIT 1
+),
 vigente AS (
   SELECT m.numero AS minuta_numero, p.numero, p.data_publicacao, p.link
     FROM public.dar_portarias AS p
@@ -265,14 +278,17 @@ SELECT a.id                        AS minuta_id,
        v.minuta_numero             AS portaria_vigente_minuta,
        v.numero                    AS portaria_vigente_numero,
        v.data_publicacao           AS portaria_vigente_data,
-       v.link                      AS portaria_vigente_link
+       v.link                      AS portaria_vigente_link,
+       rp.data_evento              AS data_reprovacao_cig,
+       rp.observacao               AS observacao_reprovacao_cig
   FROM alvo AS a
  CROSS JOIN passos AS ps
   LEFT JOIN public.dar_portarias AS p ON p.minuta_id = a.id
-  LEFT JOIN vigente AS v ON true;
+  LEFT JOIN vigente AS v ON true
+  LEFT JOIN reprovacao AS rp ON true;
 
 COMMENT ON VIEW public.dar_situacao IS
-  'LAC-08: a minuta da DAR em andamento (ou a última publicada), com as datas do rito, a portaria e o prazo das ressalvas.';
+  'LAC-08: a minuta da DAR em andamento (ou a última publicada), com as datas do rito, a portaria, o prazo das ressalvas e a última reprovação do CIG.';
 
 
 -- ============================================================================
@@ -985,3 +1001,94 @@ BEGIN
     v_r.categorias, v_r.riscos_mudados, coalesce(v_numero::text, '(nenhuma)');
 END;
 $$;
+
+
+-- ============================================================================
+-- SEÇÃO 7 — Auditoria das quatro tabelas do rito
+-- ============================================================================
+-- Todas as outras tabelas de negócio já têm um gatilho que copia cada
+-- INSERT/UPDATE/DELETE para `auditoria_log` (migração 20261115005). As tabelas
+-- do rito entram na mesma trilha. Mesmo sendo imutáveis ou só mudando pelas
+-- RPCs, a trilha mostra QUEM gravou cada passo (auth.uid()).
+--
+-- Definição vigente da função: migração 20261123002 (F9). Só mudam os ramos do
+-- `registro_id`, que é uuid:
+--   dar_minutas            → o `id` (uuid), como nas demais tabelas;
+--   dar_portarias          → a chave é o `minuta_id` (uuid), então ele é o registro;
+--   dar_rito_eventos       → o `id` é um contador (bigint): não cabe em uuid, fica NULL;
+--   dar_minuta_categorias  → a chave é o par minuta + categoria, sem `id`: fica NULL.
+-- Nos dois últimos, a linha inteira continua em `dados_novos` (com o `id` ou a
+-- `categoria_id`), então nada se perde.
+-- O `objeto_id` é NULO: o rito da DAR não pertence a um objeto de gestão de
+-- riscos, e por isso só a CGOV lê essas linhas da trilha (mesma política de
+-- categorias_risco).
+-- Os gatilhos entram DEPOIS da conversão da seção 6: a conversão é um ato da
+-- própria migração, sem usuário, e fica registrada no aviso (RAISE NOTICE).
+CREATE OR REPLACE FUNCTION public.fn_registrar_auditoria()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_linha  jsonb;   -- a ficha (NEW em INSERT/UPDATE; OLD em DELETE)
+  v_id     uuid;
+  v_objeto uuid;
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    v_linha := to_jsonb(OLD);
+  ELSE
+    v_linha := to_jsonb(NEW);
+  END IF;
+
+  -- categorias_risco tem id numérico: não cabe em registro_id (uuid).
+  -- kri_riscos e dar_minuta_categorias não têm id (a chave é um par).
+  -- dar_rito_eventos tem id bigint (contador). dar_portarias tem como chave o minuta_id.
+  IF TG_TABLE_NAME IN ('categorias_risco', 'kri_riscos', 'dar_minuta_categorias', 'dar_rito_eventos') THEN
+    v_id := NULL;
+  ELSIF TG_TABLE_NAME = 'dar_portarias' THEN
+    v_id := (v_linha ->> 'minuta_id')::uuid;
+  ELSE
+    v_id := (v_linha ->> 'id')::uuid;
+  END IF;
+
+  -- Descobre o objeto de contexto. Se a consulta não achar nada, fica NULL.
+  IF TG_TABLE_NAME = 'objetos_contexto' THEN
+    v_objeto := v_id;
+  ELSIF TG_TABLE_NAME IN ('riscos', 'indicadores_kri') THEN
+    v_objeto := (v_linha ->> 'objeto_id')::uuid;
+  ELSIF TG_TABLE_NAME IN ('controles_existentes', 'respostas_tratamento', 'kri_riscos') THEN
+    SELECT r.objeto_id INTO v_objeto
+      FROM public.riscos AS r
+     WHERE r.id = (v_linha ->> 'risco_id')::uuid;
+  ELSIF TG_TABLE_NAME IN ('medicoes_kri', 'alertas_kri') THEN
+    SELECT k.objeto_id INTO v_objeto
+      FROM public.indicadores_kri AS k
+     WHERE k.id = (v_linha ->> 'kri_id')::uuid;
+  END IF;
+
+  INSERT INTO public.auditoria_log
+    (tabela_afetada, registro_id, operacao, objeto_id, usuario_id, dados_anteriores, dados_novos)
+  VALUES
+    (TG_TABLE_NAME, v_id, TG_OP, v_objeto, auth.uid(),
+     CASE WHEN TG_OP = 'INSERT' THEN NULL ELSE to_jsonb(OLD) END,
+     CASE WHEN TG_OP = 'DELETE' THEN NULL ELSE to_jsonb(NEW) END);
+
+  RETURN NULL;   -- gatilho AFTER: o valor de retorno é ignorado
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.fn_registrar_auditoria() FROM public, anon, authenticated;
+
+CREATE TRIGGER trg_auditoria_dar_minutas
+  AFTER INSERT OR UPDATE OR DELETE ON public.dar_minutas
+  FOR EACH ROW EXECUTE FUNCTION public.fn_registrar_auditoria();
+CREATE TRIGGER trg_auditoria_dar_minuta_categorias
+  AFTER INSERT OR UPDATE OR DELETE ON public.dar_minuta_categorias
+  FOR EACH ROW EXECUTE FUNCTION public.fn_registrar_auditoria();
+CREATE TRIGGER trg_auditoria_dar_rito_eventos
+  AFTER INSERT OR UPDATE OR DELETE ON public.dar_rito_eventos
+  FOR EACH ROW EXECUTE FUNCTION public.fn_registrar_auditoria();
+CREATE TRIGGER trg_auditoria_dar_portarias
+  AFTER INSERT OR UPDATE OR DELETE ON public.dar_portarias
+  FOR EACH ROW EXECUTE FUNCTION public.fn_registrar_auditoria();
