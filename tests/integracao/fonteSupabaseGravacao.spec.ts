@@ -460,10 +460,24 @@ describe('fonte Supabase — gravações e fluxo (Supabase local)', () => {
     expect(cat.justificativaDar).toBe('Justificativa de teste (Tarefa 7).');
 
     // Retificar a portaria corrige o registro, sem mudar a criticidade.
-    await cgov.retificarPortariaDar({ minutaNumero: (await cgov.lerSituacaoDar())!.portariaVigenteMinuta!, numero: 'T-integração (teste, retificada)', data: hoje, motivo: 'Número digitado errado.' });
+    // Se a tela estava desatualizada (outra portaria é a vigente), a retificação é recusada
+    // com a frase traduzida, em vez de alterar a portaria errada (revisão da PR #24).
+    const minutaVigente = (await cgov.lerSituacaoDar())!.portariaVigenteMinuta!;
+    const desatualizada = await erroDe(
+      cgov.retificarPortariaDar({ minutaNumero: minutaVigente + 1, numero: 'T-integração (teste, errada)', data: hoje, motivo: 'x' }),
+    );
+    expect(desatualizada.tipo).toBe('estado');
+    expect(desatualizada.message).toBe(
+      'A portaria vigente mudou desde que você abriu a tela. Atualize a página e confira qual portaria retificar.',
+    );
+    await cgov.retificarPortariaDar({ minutaNumero: minutaVigente, numero: 'T-integração (teste, retificada)', data: hoje, motivo: 'Número digitado errado.' });
     const situacao = (await cgov.lerSituacaoDar())!;
     expect(situacao.portariaVigenteNumero).toBe('T-integração (teste, retificada)');
     expect(situacao.eventos.at(-1)?.tipo).toBe('portaria_retificada');
+    // O histórico de TODAS as portarias (P-10) traz registros e retificações, do mais antigo ao mais novo.
+    const historico = await cgov.lerHistoricoPortariaDar();
+    expect(historico.at(-1)?.tipo).toBe('portaria_retificada');
+    expect(historico.every((e) => e.tipo === 'portaria_registrada' || e.tipo === 'portaria_retificada')).toBe(true);
     const aposRetificar = (await gestor.relerRisco(id))!;
     expect(aposRetificar.isCritico).toBe(true);
     expect(aposRetificar.statusFluxo).toBe('em_homologacao_dir');

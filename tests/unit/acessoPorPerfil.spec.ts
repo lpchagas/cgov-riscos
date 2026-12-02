@@ -10,6 +10,7 @@ const TELAS_ABERTAS = [
   'catalogo-objetos',
   'monitoramento-kris',
   'comunicacoes',
+  'publicacao-dar-plano',
   'validacao-um-clique',
   'trilha-auditoria',
   'sobre-radar',

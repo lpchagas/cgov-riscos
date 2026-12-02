@@ -27,12 +27,14 @@
  */
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import type { CategoriaMinutaDar, NovaPortariaDar, SituacaoDar } from '../services/dados/tipos';
+import type { CategoriaMinutaDar, EventoRitoDar, NovaPortariaDar, SituacaoDar } from '../services/dados/tipos';
 import { ErroRadar, traduzirErroBanco } from '../services/dados/errosBanco';
 import { useRiscosStore } from './riscosStore';
 
 export const useDarStore = defineStore('dar', () => {
   const situacao = ref<SituacaoDar | null>(null);
+  /** Registros e retificações de portaria de TODAS as minutas (a P-10 mostra o histórico mesmo com minuta nova aberta). */
+  const historicoPortaria = ref<EventoRitoDar[]>([]);
   const carregando = ref(false);
   const gravando = ref(false);
   const erro = ref<ErroRadar | null>(null);
@@ -53,8 +55,11 @@ export const useDarStore = defineStore('dar', () => {
     carregando.value = true;
     erro.value = null;
     try {
-      const lida = await fonte().lerSituacaoDar();
-      if (minha === geracao) situacao.value = lida;
+      const [lida, historico] = await Promise.all([fonte().lerSituacaoDar(), fonte().lerHistoricoPortariaDar()]);
+      if (minha === geracao) {
+        situacao.value = lida;
+        historicoPortaria.value = historico;
+      }
     } catch (e) {
       if (minha === geracao) erro.value = traduzirErroBanco(e);
     } finally {
@@ -68,16 +73,20 @@ export const useDarStore = defineStore('dar', () => {
    * Ex.: gravar(() => fonte().encaminharMinutaDarCtgric('2026-11-27'))
    */
   async function gravar(acao: () => Promise<void>, relerRiscos = false): Promise<void> {
+    // `gravando` só desliga DEPOIS das releituras: com uma leitura lenta, o botão continua
+    // travado e um segundo clique não reenvia a operação (que o banco recusaria).
     gravando.value = true;
     try {
-      await acao();
-    } catch (e) {
-      throw traduzirErroBanco(e);
+      try {
+        await acao();
+      } catch (e) {
+        throw traduzirErroBanco(e);
+      }
+      await carregar();
+      if (relerRiscos) await useRiscosStore().carregar();
     } finally {
       gravando.value = false;
     }
-    await carregar();
-    if (relerRiscos) await useRiscosStore().carregar();
   }
 
   /** Cria ou atualiza a minuta (só nas etapas "minuta" e "ressalvas"). */
@@ -104,6 +113,7 @@ export const useDarStore = defineStore('dar', () => {
   function limpar(): void {
     geracao++;
     situacao.value = null;
+    historicoPortaria.value = [];
     carregando.value = false;
     gravando.value = false;
     erro.value = null;
@@ -111,6 +121,7 @@ export const useDarStore = defineStore('dar', () => {
 
   return {
     situacao,
+    historicoPortaria,
     carregando,
     gravando,
     erro,

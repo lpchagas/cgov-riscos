@@ -144,6 +144,18 @@ const router = createRouter({
     // DELIBERAÇÃO (2º e 3º degraus)
     // ----------------------------------------------------------------------
     {
+      // LAC-08 (P-10): a CGOV registra a portaria da DAR (e, depois da P-04, os atos do Plano).
+      // Os 10 perfis leem; só a CGOV registra e retifica (a regra está na tela e no banco).
+      path: '/plano/publicacao',
+      name: 'publicacao-dar-plano',
+      component: () => import('../views/PublicacaoDarPlanoView.vue'),
+      meta: {
+        titulo: 'Publicação da DAR e do Plano de Gestão de Riscos',
+        descricao: 'Registro da portaria do Presidente que publica a DAR e dos atos do Plano de Gestão de Riscos.',
+        fundamento: 'Item 4.6.7 da Metodologia (Minuta SEI 024421455) e Política RADAR (Minuta SEI 024241420).',
+      },
+    },
+    {
       path: '/aprovacoes',
       name: 'validacao-um-clique',
       component: () => import('../views/CaixaValidacaoUmCliqueView.vue'),

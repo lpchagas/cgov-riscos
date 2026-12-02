@@ -48,6 +48,45 @@ describe('darStore', () => {
     expect(s.situacao!.categorias.find((c) => c.categoriaId === 4)!.apetiteProposto).toBe('moderado');
   });
 
+  it('`gravando` só desliga DEPOIS das releituras (clique duplo durante uma leitura lenta não reenvia)', async () => {
+    usar('cgov', 'aprovada_cig');
+    const s = useDarStore();
+    await s.carregar();
+    // Deixa a releitura da situação lenta: o `gravando` precisa continuar ligado até ela terminar.
+    const fonte = useRiscosStore().fonteDeDados();
+    const original = fonte.lerSituacaoDar.bind(fonte);
+    let solta!: () => void;
+    const trava = new Promise<void>((r) => (solta = r));
+    fonte.lerSituacaoDar = async () => {
+      await trava;
+      return original();
+    };
+    const p = s.registrarPortaria({ numero: '1/2026', data: hojeEmBrasilia() });
+    // Dá tempo de a gravação terminar e a releitura começar.
+    await new Promise((r) => setTimeout(r, 0));
+    expect(s.gravando).toBe(true);
+    solta();
+    await p;
+    expect(s.gravando).toBe(false);
+  });
+
+  it('guarda o histórico de TODAS as portarias, mesmo com uma minuta nova em andamento', async () => {
+    usar('cgov', 'aprovada_cig');
+    const s = useDarStore();
+    await s.registrarPortaria({ numero: '1/2026', data: hojeEmBrasilia() });
+    await s.retificarPortaria({
+      minutaNumero: s.situacao!.portariaVigenteMinuta!,
+      numero: '1/2026-A',
+      data: hojeEmBrasilia(),
+      motivo: 'Número errado.',
+    });
+    // Uma minuta nova é aberta: a situação passa a ser a dela, mas o histórico da portaria fica.
+    await s.salvarMinuta([{ categoriaId: 4, apetiteProposto: 'moderado' }]);
+    expect(s.situacao!.etapa).toBe('minuta');
+    // A DAR de exemplo da demonstração já traz o seu registro; depois vêm o desta portaria e a retificação.
+    expect(s.historicoPortaria.map((e) => e.tipo)).toEqual(['portaria_registrada', 'portaria_registrada', 'portaria_retificada']);
+  });
+
   it('encaminhar ao CTGRIC relê a situação (etapa nova)', async () => {
     usar('cgov');
     const s = useDarStore();

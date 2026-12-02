@@ -81,6 +81,11 @@ describe('decidirNavegacao', () => {
     expect(r).toEqual({ tipo: 'seguir' });
   });
 
+  it.each(['gestor', 'auditoria', 'cgov'] as const)('%s abre /plano/publicacao (LAC-08: leitura para todos; só a CGOV grava)', (papel) => {
+    const r = decidirNavegacao(com({ papel, nomeRota: 'publicacao-dar-plano', caminhoCompleto: '/plano/publicacao' }));
+    expect(r).toEqual({ tipo: 'seguir' });
+  });
+
   it('anônimo em /comunicacoes?alerta=... vai a /entrar guardando o alerta na volta', () => {
     const r = decidirNavegacao(com({ situacao: 'anonimo', papel: null, nomeRota: 'comunicacoes', caminhoCompleto: '/comunicacoes?alerta=a1' }));
     expect(r).toEqual({ tipo: 'ir', para: { name: 'entrar', query: { volta: '/comunicacoes?alerta=a1' } } });

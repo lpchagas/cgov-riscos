@@ -1174,6 +1174,15 @@ export function criarFonteDemonstracao(
     // Rito da DAR (LAC-08): imita as RPCs da migração 20261127001, com as
     // mesmas recusas (mesma frase e mesmo tipo de erro).
     // -----------------------------------------------------------------------
+    /** Registros e retificações de portaria de todas as minutas, em ordem de id. */
+    async lerHistoricoPortariaDar() {
+      if (estado === 'erro') throw new ErroRadar(MENSAGEM_REDE, 'rede');
+      return minutasDar
+        .flatMap((m) => m.eventos)
+        .filter((e) => e.tipo === 'portaria_registrada' || e.tipo === 'portaria_retificada')
+        .sort((a, b) => a.id - b.id);
+    },
+
     /** Imita a visão dar_situacao (a minuta em andamento ou a última publicada). */
     async lerSituacaoDar() {
       if (estado === 'erro') throw new ErroRadar(MENSAGEM_REDE, 'rede');

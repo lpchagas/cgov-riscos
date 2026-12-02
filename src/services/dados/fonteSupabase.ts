@@ -35,6 +35,7 @@ import {
   categoriaDoBanco,
   eventoAuditoriaDoBanco,
   eventoFluxoDoBanco,
+  eventoRitoDarDoBanco,
   fichaParaJson,
   kriSemRiscoDoBanco,
   objetoDoBanco,
@@ -549,6 +550,16 @@ export function criarFonteSupabase(cliente: SupabaseClient): FonteDados {
         lerFilhosPorIds('dar_rito_eventos', 'minuta_id', [minuta], ['id']),
       ]);
       return situacaoDarDoBanco(linha, categorias, eventos);
+    },
+
+    async lerHistoricoPortariaDar() {
+      const { data, error } = await cliente
+        .from('dar_rito_eventos')
+        .select('*')
+        .in('tipo', ['portaria_registrada', 'portaria_retificada'])
+        .order('id');
+      if (error) throw traduzirErroBanco(error);
+      return ((data ?? []) as LinhaBanco[]).map(eventoRitoDarDoBanco);
     },
 
     async salvarMinutaDar(categorias) {
