@@ -260,3 +260,32 @@ describe('travas de exclusão do alerta e da comunicação (P0001 sem "RADAR:")'
     expect(e.message).toMatch(/^Não foi possível concluir a operação/);
   });
 });
+
+describe('traduzirErroBanco — rito da DAR (LAC-08)', () => {
+  // As RPCs do rito usam 22023 e 55000, que no plano B por código virariam
+  // "Informe o motivo." e "O risco mudou de situação": por isso elas têm lista própria.
+  it.each([
+    ['42501', 'RADAR: somente a CGOV registra o rito da DAR.', 'Somente a CGOV registra o rito da DAR.', 'permissao'],
+    ['22023', 'RADAR: informe o número da portaria.', 'Informe o número da portaria.', 'validacao'],
+    ['22023', 'RADAR: a data da portaria não pode ser futura.', 'A data da portaria não pode ser futura.', 'validacao'],
+    ['22023', 'RADAR: a data da portaria não pode ser anterior à do passo anterior (10/03/2026).',
+      'A data da portaria não pode ser anterior à do passo anterior (10/03/2026).', 'validacao'],
+    ['22023', 'RADAR: informe o motivo da retificação.', 'Informe o motivo da retificação.', 'validacao'],
+    ['55000', 'RADAR: A minuta foi encaminhada ao CTGRIC e está só para leitura.',
+      'A minuta foi encaminhada ao CTGRIC e está só para leitura.', 'estado'],
+    ['55000', 'RADAR: não é possível registrar a portaria: a minuta está na etapa "no CIG".',
+      'Não é possível registrar a portaria: a minuta está na etapa "no CIG".', 'estado'],
+    ['55000', 'RADAR: não há minuta aprovada pelo CIG aguardando portaria (a última já foi publicada). Atualize a página.',
+      'Não há minuta aprovada pelo CIG aguardando portaria (a última já foi publicada). Atualize a página.', 'estado'],
+    ['P0002', 'RADAR: não há minuta da DAR em andamento.', 'Não há minuta da DAR em andamento.', 'estado'],
+  ])('%s %s', (code, message, frase, tipo) => {
+    const e = traduzirErroBanco({ code, message });
+    expect(e.message).toBe(frase);
+    expect(e.tipo).toBe(tipo);
+  });
+
+  it('o "Informe o motivo da devolução" do fluxo continua como era', () => {
+    expect(traduzirErroBanco({ code: '22023', message: 'RADAR: informe o motivo da devolução (é obrigatório).' }).message)
+      .toBe('Informe o motivo da devolução.');
+  });
+});

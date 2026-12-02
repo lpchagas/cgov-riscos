@@ -9,13 +9,14 @@
  * de hoje (antes da etapa B3) continua igual depois da mudança de lugar.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { criarFonteDemonstracao } from '../../src/services/dados/fonteDemonstracao';
+import { criarFonteDemonstracao, publicarDarParaTeste } from '../../src/services/dados/fonteDemonstracao';
 import { criarFonteDados, CHAVE_ESTADO_DEMO } from '../../src/services/dados';
 import { ErroRadar, MENSAGEM_REDE } from '../../src/services/dados/errosBanco';
 import { MENSAGEM_TRAVA_CRITICO, MENSAGEM_TRAVA_KRI } from '../../src/utils/travaRiscoCritico';
 import { PERFIS_DEMO_ICMBIO } from '../../src/stores/authStore';
 import { RISCOS_SEMENTE_ANEXO_II, CATEGORIAS_QUADRO_2_SEMENTE } from '../../src/services/dadosSementeAnexoII';
 import type { PapelGovernanca } from '../../src/types/radar.types';
+import type { EtapaDar } from '../../src/services/dados/tipos';
 import { hojeEmBrasilia, diasUteisEntre, somarDiasUteis } from '../../src/utils/diasUteis';
 import { situacaoKri } from '../../src/utils/situacaoKri';
 
@@ -86,7 +87,7 @@ describe('carregarCarteira', () => {
     const a = fonteComo('cgov');
     const b = fonteComo('cgov');
     await a.salvarFicha({ objetoId: 'obj-anexo-ii', causas: 'só na fonte A' });
-    await a.alterarApetite(4, 'moderado'); // categoria 4 = Legal (apetite baixo)
+    publicarDarParaTeste(a, 4, 'moderado'); // categoria 4 = Legal (apetite baixo)
     const cb = await b.carregarCarteira();
     expect(cb.riscos).toHaveLength(RISCOS_SEMENTE_ANEXO_II.length);
     expect(cb.categorias.find((c) => c.id === 4)?.apetiteDeclarado).toBe('baixo');
@@ -320,22 +321,17 @@ describe('acoesNoFluxo (botões pelo perfil e pelo estado, como hoje)', () => {
 });
 
 describe('DAR, monitoramento e objetos', () => {
-  it('alterarApetite recalcula a criticidade na memória', async () => {
+  it('publicar a DAR (ajudante de teste) recalcula a criticidade na memória', async () => {
     const fonte = fonteComo('cgov');
     // risco-socio-03: residual 8,4 (Médio) na categoria 2, Operacional (apetite moderado) → não é Crítico.
     expect((await fonte.relerRisco('risco-socio-03'))?.statusCritico).toBe('nao');
-    await fonte.alterarApetite(2, 'baixo');
+    publicarDarParaTeste(fonte, 2, 'baixo');
     const r = await fonte.relerRisco('risco-socio-03');
     expect(r?.statusCritico).toBe('sim');
     expect(r?.isCritico).toBe(true);
     expect((await fonte.carregarCarteira()).categorias.find((c) => c.id === 2)?.apetiteDeclarado).toBe('baixo');
   });
 
-  it('alterarJustificativa grava o texto', async () => {
-    const fonte = fonteComo('cgov');
-    await fonte.alterarJustificativa(4, 'Nova justificativa');
-    expect((await fonte.carregarCarteira()).categorias.find((c) => c.id === 4)?.justificativaDar).toBe('Nova justificativa');
-  });
 
   it('medição de KRI e status de ação não reabrem o risco aprovado', async () => {
     const fonte = fonteComo('gestor');
@@ -562,7 +558,7 @@ describe('trava do risco crítico (LAC-13)', () => {
       const a = await aprovado(fonte, 3, 2, 'Aceitar', []);
       const b = await aprovado(fonte, 3, 2, 'Mitigar', [acao('Mitigar')]);
       const c = await aprovado(fonte, 1, 1, 'Aceitar', []);
-      await fonte.alterarApetite(2, 'baixo');
+      publicarDarParaTeste(fonte, 2, 'baixo');
       const ra = await fonte.relerRisco(a);
       expect(ra?.statusFluxo).toBe('devolvido');
       const h = ra!.historicoFluxo.at(-1)!;
@@ -585,7 +581,7 @@ describe('trava do risco crítico (LAC-13)', () => {
       const fonte = fonteComo('coordenador_geral');
       const a = await aprovado(fonte, 3, 2, 'Aceitar', []);
       const b = await aprovado(fonte, 3, 2, 'Mitigar', [acao('Mitigar')]);
-      await fonte.alterarApetite(2, 'pendente_dar');
+      publicarDarParaTeste(fonte, 2, 'pendente_dar');
       expect((await fonte.relerRisco(a))?.statusFluxo).toBe('devolvido');
       expect((await fonte.relerRisco(b))?.statusFluxo).toBe('aprovado');
     });
@@ -853,7 +849,7 @@ describe('KRI obrigatório e grupo (LAC-03)', () => {
     const { id } = await fonte.salvarFicha(media([]));
     await fonte.enviar(id);
     await fonte.validar(id);
-    await fonte.alterarApetite(2, 'pendente_dar');
+    publicarDarParaTeste(fonte, 2, 'pendente_dar');
     const r = await fonte.relerRisco(id);
     expect(r?.statusFluxo).toBe('devolvido');
     expect(r?.historicoFluxo.at(-1)?.despachoTexto).toContain(
@@ -867,7 +863,7 @@ describe('KRI obrigatório e grupo (LAC-03)', () => {
     await fonte.enviar(id);
     await fonte.validar(id);
     expect((await fonte.relerRisco(id))?.statusFluxo).toBe('aprovado');
-    await fonte.alterarApetite(2, 'baixo');
+    publicarDarParaTeste(fonte, 2, 'baixo');
     const r = await fonte.relerRisco(id);
     expect(r?.statusFluxo).toBe('devolvido');
     expect(r?.historicoFluxo.at(-1)?.despachoTexto).toContain(
@@ -1137,5 +1133,139 @@ describe('comunicações à CGOV (LAC-04)', () => {
     expect(e.tipo).toBe('estado');
     expect(e.message).toContain('Este risco foi citado em uma comunicação à CGOV e não pode ser apagado');
     expect(await f.relerRisco(id)).not.toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// LAC-08 — rito da DAR na demonstração (imita as RPCs da migração 20261127001)
+// ---------------------------------------------------------------------------
+describe('fonte de demonstração — rito da DAR (LAC-08)', () => {
+  const comoPapel = (papel: keyof typeof PERFIS_DEMO_ICMBIO, etapaMinutaDemo?: Exclude<EtapaDar, 'publicada'>) =>
+    criarFonteDemonstracao('normal', { quemSou: () => PERFIS_DEMO_ICMBIO[papel], etapaMinutaDemo });
+  const hoje = hojeEmBrasilia();
+  const diasAtras = (n: number) => {
+    const d = new Date(`${hoje}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - n);
+    return d.toISOString().slice(0, 10);
+  };
+  const amanha = (() => {
+    const d = new Date(`${hoje}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + 1);
+    return d.toISOString().slice(0, 10);
+  })();
+  const erroDe = async (p: Promise<unknown>) => p.then(() => null, (e: unknown) => e as ErroRadar);
+
+  it('começa com a DAR de exemplo publicada e a minuta nº 2 em "minuta", propondo Operacional "baixo"', async () => {
+    const s = (await comoPapel('gestor').lerSituacaoDar())!;
+    expect(s.minutaNumero).toBe(2);
+    expect(s.etapa).toBe('minuta');
+    expect(s.portariaVigenteNumero).toBe('000/2025 (exemplo)');
+    expect(s.portariaNumero).toBeUndefined();
+    expect(s.categorias).toHaveLength(8);
+    expect(s.categorias.find((c) => c.categoriaId === 2)!.apetiteProposto).toBe('baixo');
+    expect(s.diaPrazo).toBeUndefined();
+  });
+
+  it('só a CGOV grava: os outros perfis recebem a mesma frase do banco', async () => {
+    const f = comoPapel('gestor');
+    const e = await erroDe(f.salvarMinutaDar([]));
+    expect(e).toBeInstanceOf(ErroRadar);
+    expect(e!.tipo).toBe('permissao');
+    expect(e!.message).toBe('Somente a CGOV registra o rito da DAR.');
+    expect((await erroDe(f.registrarPortariaDar({ numero: '1/2026', data: hoje })))!.tipo).toBe('permissao');
+  });
+
+  it('salvar a minuta não muda o vigente; encaminhar trava a minuta (com data não futura)', async () => {
+    const f = comoPapel('cgov');
+    await f.salvarMinutaDar([{ categoriaId: 4, apetiteProposto: 'moderado', justificativa: 'Teste.' }]);
+    const s = (await f.lerSituacaoDar())!;
+    expect(s.categorias.find((c) => c.categoriaId === 4)).toEqual({ categoriaId: 4, apetiteProposto: 'moderado', justificativa: 'Teste.' });
+    expect((await f.carregarCarteira()).categorias.find((c) => c.id === 4)!.apetiteDeclarado).toBe('baixo');
+
+    const futura = await erroDe(f.encaminharMinutaDarCtgric(amanha));
+    expect(futura!.message).toBe('A data do encaminhamento ao CTGRIC não pode ser futura.');
+    expect(futura!.tipo).toBe('validacao');
+    await f.encaminharMinutaDarCtgric(hoje);
+    expect((await f.lerSituacaoDar())!.etapa).toBe('no_ctgric');
+    expect((await f.lerSituacaoDar())!.eventos.map((e) => e.tipo)).toEqual(['encaminhada_ctgric']);
+    const travada = await erroDe(f.salvarMinutaDar([]));
+    expect(travada!.message).toBe('A minuta foi encaminhada ao CTGRIC e está só para leitura.');
+    expect(travada!.tipo).toBe('estado');
+  });
+
+  it('portaria fora de "aprovada_cig" é recusada com a etapa na mensagem', async () => {
+    const e = await erroDe(comoPapel('cgov').registrarPortariaDar({ numero: '1/2026', data: hoje }));
+    expect(e!.message).toBe('Não é possível registrar a portaria: a minuta está na etapa "minuta".');
+    expect(e!.tipo).toBe('estado');
+  });
+
+  it('em "ressalvas" a demonstração conta os dias úteis desde a manifestação', async () => {
+    const s = (await comoPapel('cgov', 'ressalvas').lerSituacaoDar())!;
+    expect(s.etapa).toBe('ressalvas');
+    expect(s.resultadoCtgric).toBe('com_ressalvas');
+    expect(s.diaPrazo).toBe(diasUteisEntre(s.dataManifestacaoCtgric!, hoje));
+    expect(s.dentroPrazo).toBe(s.diaPrazo! <= 10);
+  });
+
+  it('portaria: recusa número vazio, data futura e data antes do CIG; registrada, aplica o apetite e reavalia', async () => {
+    const f = comoPapel('cgov', 'aprovada_cig');
+    const s0 = (await f.lerSituacaoDar())!;
+    expect(s0.etapa).toBe('aprovada_cig');
+    expect((await erroDe(f.registrarPortariaDar({ numero: '  ', data: hoje })))!.message).toBe('Informe o número da portaria.');
+    expect((await erroDe(f.registrarPortariaDar({ numero: '1/2026', data: amanha })))!.message).toBe(
+      'A data da portaria não pode ser futura.',
+    );
+    const antes = await erroDe(f.registrarPortariaDar({ numero: '1/2026', data: diasAtras(60) }));
+    expect(antes!.message).toMatch(/^A data da portaria não pode ser anterior à do passo anterior/);
+    expect(antes!.tipo).toBe('validacao');
+    expect((await erroDe(f.registrarPortariaDar({ numero: '1/2026', data: hoje, link: 'ftp://x' })))!.message).toBe(
+      'O link da portaria deve começar com http:// ou https:// e trazer o endereço.',
+    );
+
+    const r003Antes = (await f.carregarCarteira()).riscos.find((r) => r.codigoRadar === 'RADAR-2026-003')!;
+    expect(r003Antes.statusCritico).toBe('nao');
+    await f.registrarPortariaDar({ numero: '1/2026 (demonstração)', data: hoje });
+    const s1 = (await f.lerSituacaoDar())!;
+    expect(s1.etapa).toBe('publicada');
+    expect(s1.portariaNumero).toBe('1/2026 (demonstração)');
+    expect(s1.portariaVigenteNumero).toBe('1/2026 (demonstração)');
+    const carteira = await f.carregarCarteira();
+    expect(carteira.categorias.find((c) => c.id === 2)!.apetiteDeclarado).toBe('baixo');
+    expect(carteira.categorias.find((c) => c.id === 2)!.justificativaDar).toBe(
+      'Proposta de demonstração: processos operacionais com apetite baixo.',
+    );
+    expect(carteira.riscos.find((r) => r.codigoRadar === 'RADAR-2026-003')!.statusCritico).toBe('sim');
+
+    // Clique duplo: o 2º registro acha a minuta já publicada.
+    const dupla = await erroDe(f.registrarPortariaDar({ numero: '1/2026 (demonstração)', data: hoje }));
+    expect(dupla!.message).toBe(
+      'Não há minuta aprovada pelo CIG aguardando portaria (a última já foi publicada). Atualize a página.',
+    );
+    expect(dupla!.tipo).toBe('estado');
+  });
+
+  it('retificação: motivo obrigatório; corrige a data e guarda antes e depois, sem reavaliar ninguém', async () => {
+    const f = comoPapel('cgov', 'aprovada_cig');
+    await f.registrarPortariaDar({ numero: '1/2026', data: hoje });
+    const fotografia = (await f.carregarCarteira()).riscos.map((r) => [r.id, r.statusCritico, r.statusFluxo]);
+    const min = (await f.lerSituacaoDar())!.portariaVigenteMinuta!;
+    expect((await erroDe(f.retificarPortariaDar({ minutaNumero: min + 1, numero: '1/2026', data: hoje, motivo: 'x' })))!.message).toBe(
+      'A portaria vigente mudou desde que você abriu a tela. Atualize a página e confira qual portaria retificar.',
+    );
+    expect((await erroDe(f.retificarPortariaDar({ minutaNumero: min, numero: '1/2026', data: hoje, motivo: ' ' })))!.message).toBe(
+      'Informe o motivo da retificação.',
+    );
+    expect((await erroDe(f.retificarPortariaDar({ minutaNumero: min, numero: '1/2026', data: hoje, motivo: 'x' })))!.message).toBe(
+      'A retificação não muda nada: confira o número, a data e o link.',
+    );
+    const ontem = diasAtras(1);
+    await f.retificarPortariaDar({ minutaNumero: min, numero: '1/2026', data: ontem, motivo: 'A data foi digitada errada.' });
+    const s = (await f.lerSituacaoDar())!;
+    expect(s.portariaData).toBe(ontem);
+    const ev = s.eventos.find((e) => e.tipo === 'portaria_retificada')!;
+    expect(ev.antes!.dataPublicacao).toBe(hoje);
+    expect(ev.depois!.dataPublicacao).toBe(ontem);
+    expect(ev.motivo).toBe('A data foi digitada errada.');
+    expect((await f.carregarCarteira()).riscos.map((r) => [r.id, r.statusCritico, r.statusFluxo])).toEqual(fotografia);
   });
 });

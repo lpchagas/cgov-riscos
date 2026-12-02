@@ -30,6 +30,7 @@ import { ErroRadar } from '../../src/services/dados/errosBanco';
 import { criarFonteSupabase } from '../../src/services/dados/fonteSupabase';
 import type { FichaParaSalvar, FonteDados } from '../../src/services/dados/tipos';
 import { apagarRiscosDeTeste, clienteServico, entrarComo, garantirSupabaseNoAr } from './ajudantes';
+import { hojeEmBrasilia } from '../../src/utils/diasUteis';
 
 /** Objeto da semente na FLONA de Caçador (UC com CT). */
 const OBJ_UC_CT = '00000000-0000-4000-b000-000000000001';
@@ -104,7 +105,9 @@ describe('fonte Supabase — gravações e fluxo (Supabase local)', () => {
     // 2) Objetos do teste (já sem riscos).
     const objs = objetosCriados.splice(0);
     if (objs.length) await clienteServico().from('objetos_contexto').delete().in('id', objs);
-    // 3) DAR da categoria 2 de volta ao original (só se mudou).
+    // 3) DAR da categoria 2 de volta ao original (só se mudou). LAC-08: a volta é feita
+    //    como dono (service_role), só no banco local de teste; o rito fica registrado
+    //    (os eventos e a portaria são imutáveis) e a próxima minuta parte deste vigente.
     const { data: atual } = await clienteServico()
       .from('categorias_risco')
       .select('apetite_declarado, justificativa_dar')
@@ -385,7 +388,7 @@ describe('fonte Supabase — gravações e fluxo (Supabase local)', () => {
     expect(erro.tipo).toBe('permissao');
   });
 
-  it('DAR: cgov@ muda o apetite → risco aprovado da categoria relido com a criticidade nova', async () => {
+  it('DAR (LAC-08): cgov@ percorre o rito e registra a portaria → risco aprovado relido com a criticidade nova', async () => {
     const gestor = await fonteDe('gestor.uc@radar.test');
     // P=2, I=3, Operacional (moderado) → Médio, dentro do apetite → validar aprova.
     // LAC-03: ao virar crítico com a DAR nova, o risco só segue para a homologação se já tiver
@@ -423,13 +426,31 @@ describe('fonte Supabase — gravações e fluxo (Supabase local)', () => {
     expect(antes.statusFluxo).toBe('aprovado');
     expect(antes.isCritico).toBe(false);
 
-    // Quem não é CGOV não muda a DAR.
-    const erro = await erroDe(gestor.alterarApetite(CAT_OPERACIONAL, 'baixo'));
+    // Quem não é CGOV não grava a minuta nem a portaria (frase do banco, traduzida).
+    const erro = await erroDe(gestor.salvarMinutaDar([{ categoriaId: CAT_OPERACIONAL, apetiteProposto: 'baixo' }]));
     expect(erro.tipo).toBe('permissao');
+    expect(erro.message).toBe('Somente a CGOV registra o rito da DAR.');
 
+    // A CGOV salva a minuta e encaminha ao CTGRIC pela fonte (telas P-01).
     const cgov = await fonteDe('cgov@radar.test');
-    await cgov.alterarApetite(CAT_OPERACIONAL, 'baixo');
-    await cgov.alterarJustificativa(CAT_OPERACIONAL, 'Justificativa de teste (Tarefa 7).');
+    const hoje = hojeEmBrasilia();
+    await cgov.salvarMinutaDar([
+      { categoriaId: CAT_OPERACIONAL, apetiteProposto: 'baixo', justificativa: 'Justificativa de teste (Tarefa 7).' },
+    ]);
+    await cgov.encaminharMinutaDarCtgric(hoje);
+    // A minuta não muda o vigente: o risco continua como estava.
+    expect((await gestor.relerRisco(id))!.isCritico).toBe(false);
+    // CTGRIC e CIG ainda não têm tela (P-05): o teste chama as RPCs direto, como a CGOV.
+    const rpcCgov = await entrarComo('cgov@radar.test');
+    for (const [rpc, args] of [
+      ['registrar_manifestacao_ctgric_dar', { p_resultado: 'favoravel', p_data: hoje, p_observacao: null }],
+      ['registrar_deliberacao_cig_dar', { p_resultado: 'aprovada', p_data: hoje, p_observacao: null }],
+    ] as const) {
+      const { error } = await rpcCgov.rpc(rpc, args);
+      expect(error).toBeNull();
+    }
+    expect((await erroDe(gestor.registrarPortariaDar({ numero: 'T-integração', data: hoje }))).tipo).toBe('permissao');
+    await cgov.registrarPortariaDar({ numero: 'T-integração (teste)', data: hoje });
     const depois = (await gestor.relerRisco(id))!;
     expect(depois.isCritico).toBe(true);
     expect(depois.statusFluxo).toBe('em_homologacao_dir');
@@ -437,6 +458,15 @@ describe('fonte Supabase — gravações e fluxo (Supabase local)', () => {
     const cat = (await cgov.carregarCarteira()).categorias.find((c) => c.id === CAT_OPERACIONAL)!;
     expect(cat.apetiteDeclarado).toBe('baixo');
     expect(cat.justificativaDar).toBe('Justificativa de teste (Tarefa 7).');
+
+    // Retificar a portaria corrige o registro, sem mudar a criticidade.
+    await cgov.retificarPortariaDar({ minutaNumero: (await cgov.lerSituacaoDar())!.portariaVigenteMinuta!, numero: 'T-integração (teste, retificada)', data: hoje, motivo: 'Número digitado errado.' });
+    const situacao = (await cgov.lerSituacaoDar())!;
+    expect(situacao.portariaVigenteNumero).toBe('T-integração (teste, retificada)');
+    expect(situacao.eventos.at(-1)?.tipo).toBe('portaria_retificada');
+    const aposRetificar = (await gestor.relerRisco(id))!;
+    expect(aposRetificar.isCritico).toBe(true);
+    expect(aposRetificar.statusFluxo).toBe('em_homologacao_dir');
   });
 
   it('salvarObjeto: com processo o banco preenche o supervisor; sem processo, só a CGOV o define', async () => {

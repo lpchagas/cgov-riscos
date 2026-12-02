@@ -55,13 +55,24 @@ import {
 } from '../dadosSementeAnexoII';
 import { calcularRiscoCompletoRadar, gerarSintaxePadraoRisco } from '../../utils/calculadoraRiscoRadar';
 import { verificarTravaRiscoCritico, type MotivoTrava, type ResultadoTrava } from '../../utils/travaRiscoCritico';
-import { hojeEmBrasilia } from '../../utils/diasUteis';
+import { diasUteisEntre, hojeEmBrasilia, subtrairDiasUteis } from '../../utils/diasUteis';
 import { converterLimiteTexto, numeroDaLeitura, passaDoLimite } from '../../utils/limiteAlerta';
 import { montarAlertaKri, type AlertaKriBase } from '../../utils/situacaoKri';
 import { capacidades, PAPEIS } from '../../utils/acessoPorPerfil';
 import { CHAVE_PERFIL_DEMO, PERFIS_DEMO_ICMBIO, type PerfilUsuarioDemo } from '../../stores/authStore';
 import { ErroRadar, MENSAGEM_REDE, traduzirErroBanco } from './errosBanco';
-import type { Carteira, EventoAuditoria, EventoFluxo, FichaParaSalvar, FonteDados } from './tipos';
+import type {
+  Carteira,
+  CategoriaMinutaDar,
+  DadosPortariaDar,
+  EtapaDar,
+  EventoAuditoria,
+  EventoFluxo,
+  EventoRitoDar,
+  FichaParaSalvar,
+  FonteDados,
+  SituacaoDar,
+} from './tipos';
 import { montarComunicacao, HIPOTESES, type ComunicacaoBase } from '../../utils/hipotesesComunicacao';
 
 export type EstadoDemonstracao = 'normal' | 'carregando' | 'erro';
@@ -72,6 +83,55 @@ export interface OpcoesDemonstracao {
    * botões). Padrão: o perfil simulado guardado no navegador pela authStore.
    */
   quemSou?: () => PerfilUsuarioDemo;
+  /**
+   * LAC-08: em que etapa começa a minuta nº 2 da DAR (padrão: 'minuta'). As etapas
+   * do CTGRIC e do CIG ainda não têm tela (P-05); esta opção deixa a demonstração e
+   * os testes mostrarem a P-01 e a P-10 em cada momento do rito.
+   * Ex.: { etapaMinutaDemo: 'aprovada_cig' } → a P-10 abre "Pronta para registrar".
+   */
+  etapaMinutaDemo?: Exclude<EtapaDar, 'publicada'>;
+}
+
+/**
+ * Minuta da DAR na memória da demonstração (as tabelas dar_minutas,
+ * dar_minuta_categorias, dar_rito_eventos e dar_portarias, juntas).
+ */
+interface MinutaDarDemo {
+  id: string;
+  numero: number;
+  etapa: EtapaDar;
+  categorias: CategoriaMinutaDar[];
+  eventos: EventoRitoDar[];
+  portaria?: DadosPortariaDar;
+}
+
+/** Nome da etapa nas mensagens (igual a fn_dar_etapa_legivel do banco). */
+const ETAPA_LEGIVEL: Record<EtapaDar, string> = {
+  minuta: 'minuta',
+  no_ctgric: 'no CTGRIC',
+  ressalvas: 'incorporação das ressalvas',
+  no_cig: 'no CIG',
+  aprovada_cig: 'aprovada pelo CIG',
+  publicada: 'publicada',
+};
+
+/** 'aaaa-mm-dd' → 'dd/mm/aaaa' (como o to_char das mensagens do banco). */
+const dataBr = (d: string) => d.split('-').reverse().join('/');
+
+/** Soma (ou subtrai, com n < 0) dias corridos a uma data 'aaaa-mm-dd'. */
+function somarDias(d: string, n: number): string {
+  const x = new Date(`${d}T12:00:00Z`);
+  x.setUTCDate(x.getUTCDate() + n);
+  return x.toISOString().slice(0, 10);
+}
+
+/**
+ * Recusa do rito da DAR com a MESMA frase e o mesmo código que a RPC do banco.
+ * Ex.: recusarDar('informe o número da portaria.', '22023') → ErroRadar
+ *      'Informe o número da portaria.' (tipo 'validacao').
+ */
+function recusarDar(frase: string, codigo: string): never {
+  throw traduzirErroBanco({ code: codigo, message: `RADAR: ${frase}` });
 }
 
 // ---------------------------------------------------------------------------
@@ -160,6 +220,23 @@ const novoId = (prefixo: string) => `${prefixo}-${Date.now()}-${++contadorIds}`;
 // A FONTE
 // ---------------------------------------------------------------------------
 
+/** Ligação fonte → função interna que grava o apetite (só para publicarDarParaTeste). */
+const GANCHOS_DE_TESTE = new WeakMap<FonteDados, (categoriaId: number, apetite: ApetiteDeclarado) => void>();
+
+/**
+ * SÓ PARA TESTES: grava o apetite da DAR na demonstração "como dono", sem o rito,
+ * e recalcula os riscos da categoria (como o gatilho do banco). É o equivalente do
+ * ajudante `pg_temp.publicar_dar_teste` dos testes de banco: serve aos testes que
+ * só precisam de "um apetite qualquer" para conferir o cálculo e as travas.
+ * Na tela, o apetite só muda pela portaria (registrarPortariaDar).
+ * Ex.: publicarDarParaTeste(fonte, 2, 'baixo') → Operacional passa a "baixo".
+ */
+export function publicarDarParaTeste(fonte: FonteDados, categoriaId: number, apetite: ApetiteDeclarado): void {
+  const gravar = GANCHOS_DE_TESTE.get(fonte);
+  if (!gravar) throw new Error('publicarDarParaTeste: esta fonte não é uma fonte de demonstração.');
+  gravar(categoriaId, apetite);
+}
+
 export function criarFonteDemonstracao(
   estado: EstadoDemonstracao = 'normal',
   opcoes: OpcoesDemonstracao = {}
@@ -189,6 +266,101 @@ export function criarFonteDemonstracao(
   const alertas: AlertaKriBase[] = copiar(ALERTAS_KRI_SEMENTE);
   // LAC-04: o que a tabela `comunicacoes_cgov` guardaria (prazo e situação são calculados ao listar).
   const comunicacoes: ComunicacaoBase[] = copiar(COMUNICACOES_SEMENTE);
+
+  // -------------------------------------------------------------------------
+  // Rito da DAR (LAC-08): a DAR de exemplo já publicada (como a semente do
+  // banco) e a minuta nº 2, propondo Operacional "baixo", para a P-01 e a
+  // P-10 terem o que mostrar. Nada aqui é real: é só demonstração.
+  // -------------------------------------------------------------------------
+  let contadorEventosDar = 0;
+  const eventoDar = (
+    minutaId: string,
+    e: Omit<EventoRitoDar, 'id' | 'registradoEm' | 'registradoPor'>,
+    registradoPor?: string,
+  ): EventoRitoDar => ({ ...e, id: ++contadorEventosDar, registradoPor, registradoEm: new Date().toISOString() });
+  const vigenteComoMinuta = (): CategoriaMinutaDar[] =>
+    categorias.map((c) => ({ categoriaId: c.id, apetiteProposto: c.apetiteDeclarado, justificativa: c.justificativaDar || undefined }));
+
+  const minutasDar: MinutaDarDemo[] = [];
+  {
+    const m1: MinutaDarDemo = { id: 'dar-minuta-1', numero: 1, etapa: 'publicada', categorias: vigenteComoMinuta(), eventos: [] };
+    m1.eventos.push(
+      eventoDar(m1.id, { tipo: 'encaminhada_ctgric', dataEvento: '2025-03-03', observacao: 'Encaminhamento de exemplo.' }),
+      eventoDar(m1.id, { tipo: 'manifestacao_ctgric', dataEvento: '2025-03-17', resultado: 'favoravel', observacao: 'Manifestação de exemplo.' }),
+      eventoDar(m1.id, { tipo: 'deliberacao_cig', dataEvento: '2025-04-08', resultado: 'aprovada', observacao: 'Deliberação de exemplo.' }),
+      eventoDar(m1.id, { tipo: 'portaria_registrada', dataEvento: '2025-04-15', observacao: 'Portaria de exemplo (fictícia).' }),
+    );
+    m1.portaria = { numero: '000/2025 (exemplo)', dataPublicacao: '2025-04-15' };
+    minutasDar.push(m1);
+
+    const etapa = opcoes.etapaMinutaDemo ?? 'minuta';
+    const hoje = hojeEmBrasilia();
+    const m2: MinutaDarDemo = {
+      id: 'dar-minuta-2',
+      numero: 2,
+      etapa,
+      categorias: vigenteComoMinuta().map((c) =>
+        c.categoriaId === 2
+          ? { ...c, apetiteProposto: 'baixo', justificativa: 'Proposta de demonstração: processos operacionais com apetite baixo.' }
+          : c,
+      ),
+      eventos: [],
+    };
+    // Datas plausíveis, sempre no passado, para cada etapa inicial.
+    if (etapa !== 'minuta') m2.eventos.push(eventoDar(m2.id, { tipo: 'encaminhada_ctgric', dataEvento: somarDias(hoje, -20) }));
+    if (etapa === 'ressalvas') {
+      // "Dia 4 de 10" do prazo para incorporar as ressalvas.
+      m2.eventos.push(eventoDar(m2.id, { tipo: 'manifestacao_ctgric', dataEvento: subtrairDiasUteis(hoje, 4), resultado: 'com_ressalvas',
+        observacao: 'Ressalva de demonstração: rever a justificativa.' }));
+    }
+    if (etapa === 'no_cig' || etapa === 'aprovada_cig') {
+      m2.eventos.push(eventoDar(m2.id, { tipo: 'manifestacao_ctgric', dataEvento: somarDias(hoje, -15), resultado: 'favoravel' }));
+    }
+    if (etapa === 'aprovada_cig') {
+      m2.eventos.push(eventoDar(m2.id, { tipo: 'deliberacao_cig', dataEvento: somarDias(hoje, -10), resultado: 'aprovada' }));
+    }
+    minutasDar.push(m2);
+  }
+
+  // Ajudantes do rito (as mesmas regras das funções fn_dar_* do banco).
+  function exigirCgovDar(): void {
+    if (quemSou().papel !== 'cgov') recusarDar('somente a CGOV registra o rito da DAR.', '42501');
+  }
+  const minutaDarEmAndamento = () => minutasDar.find((m) => m.etapa !== 'publicada');
+  const ultimaPublicadaDar = () =>
+    [...minutasDar].filter((m) => m.etapa === 'publicada').sort((a, b) => b.numero - a.numero)[0];
+  function exigirEtapaDar(m: MinutaDarDemo, etapa: EtapaDar, acao: string): void {
+    if (m.etapa !== etapa) {
+      recusarDar(`não é possível ${acao}: a minuta está na etapa "${ETAPA_LEGIVEL[m.etapa]}".`, '55000');
+    }
+  }
+  const dataValida = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T12:00:00Z`)) && d >= '2000-01-01';
+  /** Igual a fn_dar_conferir_data: existe, não é futura, não vem antes do passo anterior nem da portaria vigente. */
+  function conferirDataDar(m: MinutaDarDemo, data: string | null | undefined, rotulo: string): string {
+    if (!data) recusarDar(`informe a data ${rotulo}.`, '22023');
+    if (!dataValida(data)) recusarDar(`a data ${rotulo} é inválida.`, '22023');
+    if (data > hojeEmBrasilia()) recusarDar(`a data ${rotulo} não pode ser futura.`, '22023');
+    const anteriores = m.eventos.filter((e) => e.tipo !== 'portaria_retificada').map((e) => e.dataEvento).sort();
+    const anterior = anteriores[anteriores.length - 1];
+    if (anterior && data < anterior) {
+      recusarDar(`a data ${rotulo} não pode ser anterior à do passo anterior (${dataBr(anterior)}).`, '22023');
+    }
+    const vigente = [...minutasDar]
+      .filter((x) => x.id !== m.id && x.portaria)
+      .sort((a, b) => b.numero - a.numero)[0]?.portaria;
+    if (vigente && data < vigente.dataPublicacao) {
+      recusarDar(`a data ${rotulo} não pode ser anterior à portaria vigente (${dataBr(vigente.dataPublicacao)}).`, '22023');
+    }
+    return data;
+  }
+  function conferirLinkDar(link: string | undefined): string | undefined {
+    const l = link?.trim() || undefined;
+    // Igual à fn_dar_conferir_link: "https://" sozinho, sem endereço, é recusado.
+    if (l && !/^https?:\/\/[^\s/?#]\S*$/i.test(l)) {
+      recusarDar('o link da portaria deve começar com http:// ou https:// e trazer o endereço.', '22023');
+    }
+    return l;
+  }
 
   /**
    * Refaz `risco.kris` a partir da lista central (mesmos objetos: sem cópia solta).
@@ -269,6 +441,49 @@ export function criarFonteDemonstracao(
   }
 
   // --- buscas que falham com a frase do banco ------------------------------
+  /**
+   * DAR: muda o apetite da categoria e recalcula NA MEMÓRIA a criticidade de
+   * todos os riscos dela. Desde a LAC-08, só a portaria (registrarPortariaDar)
+   * chama esta função, como o gatilho do banco depois do UPDATE da RPC.
+   */
+  function aplicarApetiteNaMemoria(categoriaId: number, apetite: ApetiteDeclarado): void {
+    const cat = categorias.find((c) => c.id === categoriaId);
+    if (!cat) naoEncontrado('Categoria não encontrada');
+    const apetiteAnterior = cat.apetiteDeclarado;
+    cat.apetiteDeclarado = apetite;
+    for (const r of riscos) {
+      if (r.categoriaId !== categoriaId) continue;
+      const c = calcularRiscoCompletoRadar({
+        probabilidade: r.probabilidade,
+        impacto: r.impacto,
+        eficaciaControle: r.nivelEficaciaControle,
+        possuiEvidenciaComprovada: r.possuiEvidenciaControle,
+        apetiteCategoria: apetite,
+      });
+      r.statusCritico = c.statusCritico;
+      r.isCritico = c.isCritico;
+      r.memoriaCalculo = c.memoriaCalculo;
+      // LAC-13: risco aprovado que passou a crítico e está com "Aceitar" (ou
+      // sem ação de tratamento) não pode continuar aprovado: volta para a
+      // unidade. Os demais mantêm o comportamento de hoje da demonstração.
+      if (r.statusFluxo === 'aprovado' && !travaDaFicha(r).ok) {
+        r.statusFluxo = 'devolvido';
+        // Texto fixo, igual ao do banco: situação + motivo devolvido pela trava.
+        const situacao =
+          r.statusCritico === 'sim'
+            ? 'fora do apetite da DAR'
+            : 'com DAR pendente; por regra do sistema, a trava do risco crítico também se aplica';
+        const trava = travaDaFicha(r);
+        registrar(
+          r,
+          'reabertura_nota',
+          'devolvido_mudanca_dar',
+          `DAR alterada: categoria ${cat.nome} com apetite ${apetiteAnterior} → ${apetite}. O risco aprovado (residual ${r.nivelResidual}, ${r.classificacaoResidual}, ${situacao}) não passa na trava do risco crítico: ${trava.ok ? '' : textoDoMotivo(trava.motivo)}. Voltou para a unidade ajustar.`
+        );
+      }
+    }
+  }
+
   function acharRisco(id: string): FichaRisco {
     const r = riscos.find((x) => x.id === id);
     if (!r) recusar('risco não encontrado ou fora do seu alcance.');
@@ -510,7 +725,7 @@ export function criarFonteDemonstracao(
   }
 
   // --- a interface FonteDados ----------------------------------------------
-  return {
+  const fonte: FonteDados = {
     async carregarCarteira(): Promise<Carteira> {
       if (estado === 'carregando') return new Promise<Carteira>(() => {}); // nunca termina
       if (estado === 'erro') throw new ErroRadar(MENSAGEM_REDE, 'rede');
@@ -955,52 +1170,153 @@ export function criarFonteDemonstracao(
       for (const r of riscos) if (r.objetoId === objetoId) r.unidadeId = unidade.id;
     },
 
-    /**
-     * DAR: muda o apetite da categoria e recalcula NA MEMÓRIA a criticidade
-     * de todos os riscos dela (comportamento de hoje).
-     */
-    async alterarApetite(categoriaId, apetite) {
-      const cat = categorias.find((c) => c.id === categoriaId);
-      if (!cat) naoEncontrado('Categoria não encontrada');
-      const apetiteAnterior = cat.apetiteDeclarado;
-      cat.apetiteDeclarado = apetite;
-      for (const r of riscos) {
-        if (r.categoriaId !== categoriaId) continue;
-        const c = calcularRiscoCompletoRadar({
-          probabilidade: r.probabilidade,
-          impacto: r.impacto,
-          eficaciaControle: r.nivelEficaciaControle,
-          possuiEvidenciaComprovada: r.possuiEvidenciaControle,
-          apetiteCategoria: apetite,
-        });
-        r.statusCritico = c.statusCritico;
-        r.isCritico = c.isCritico;
-        r.memoriaCalculo = c.memoriaCalculo;
-        // LAC-13: risco aprovado que passou a crítico e está com "Aceitar" (ou
-        // sem ação de tratamento) não pode continuar aprovado: volta para a
-        // unidade. Os demais mantêm o comportamento de hoje da demonstração.
-        if (r.statusFluxo === 'aprovado' && !travaDaFicha(r).ok) {
-          r.statusFluxo = 'devolvido';
-          // Texto fixo, igual ao do banco: situação + motivo devolvido pela trava.
-          const situacao =
-            r.statusCritico === 'sim'
-              ? 'fora do apetite da DAR'
-              : 'com DAR pendente; por regra do sistema, a trava do risco crítico também se aplica';
-          const trava = travaDaFicha(r);
-          registrar(
-            r,
-            'reabertura_nota',
-            'devolvido_mudanca_dar',
-            `DAR alterada: categoria ${cat.nome} com apetite ${apetiteAnterior} → ${apetite}. O risco aprovado (residual ${r.nivelResidual}, ${r.classificacaoResidual}, ${situacao}) não passa na trava do risco crítico: ${trava.ok ? '' : textoDoMotivo(trava.motivo)}. Voltou para a unidade ajustar.`
-          );
+    // -----------------------------------------------------------------------
+    // Rito da DAR (LAC-08): imita as RPCs da migração 20261127001, com as
+    // mesmas recusas (mesma frase e mesmo tipo de erro).
+    // -----------------------------------------------------------------------
+    /** Imita a visão dar_situacao (a minuta em andamento ou a última publicada). */
+    async lerSituacaoDar() {
+      if (estado === 'erro') throw new ErroRadar(MENSAGEM_REDE, 'rede');
+      const alvo = minutaDarEmAndamento() ?? ultimaPublicadaDar();
+      if (!alvo) return null;
+      // Rodada atual: só os eventos depois da última reprovação pelo CIG.
+      const ultimaReprovacao = [...alvo.eventos]
+        .reverse()
+        .find((e) => e.tipo === 'deliberacao_cig' && e.resultado === 'reprovada');
+      const rodada = alvo.eventos.filter((e) => !ultimaReprovacao || e.id > ultimaReprovacao.id);
+      const ultimo = (tipo: EventoRitoDar['tipo']) => [...rodada].reverse().find((e) => e.tipo === tipo);
+      const manifestacao = ultimo('manifestacao_ctgric');
+      const deliberacao = ultimo('deliberacao_cig');
+      const vigenteMinuta = ultimaPublicadaDar();
+      const vigente = vigenteMinuta?.portaria;
+      const diaPrazo =
+        alvo.etapa === 'ressalvas' && manifestacao ? diasUteisEntre(manifestacao.dataEvento, hojeEmBrasilia()) : undefined;
+      const situacao: SituacaoDar = {
+        minutaId: alvo.id,
+        minutaNumero: alvo.numero,
+        etapa: alvo.etapa,
+        dataEncaminhadaCtgric: ultimo('encaminhada_ctgric')?.dataEvento,
+        dataManifestacaoCtgric: manifestacao?.dataEvento,
+        resultadoCtgric: manifestacao?.resultado as SituacaoDar['resultadoCtgric'],
+        dataEncaminhadaCig: ultimo('encaminhada_cig')?.dataEvento,
+        dataDeliberacaoCig: deliberacao?.dataEvento,
+        resultadoCig: deliberacao?.resultado as SituacaoDar['resultadoCig'],
+        portariaNumero: alvo.portaria?.numero,
+        portariaData: alvo.portaria?.dataPublicacao,
+        portariaLink: alvo.portaria?.link,
+        diaPrazo,
+        dentroPrazo: diaPrazo === undefined ? undefined : diaPrazo <= 10,
+        portariaVigenteMinuta: vigenteMinuta?.numero,
+        portariaVigenteNumero: vigente?.numero,
+        portariaVigenteData: vigente?.dataPublicacao,
+        portariaVigenteLink: vigente?.link,
+        categorias: alvo.categorias,
+        eventos: alvo.eventos,
+      };
+      return copiar(situacao);
+    },
+
+    async salvarMinutaDar(lista) {
+      exigirCgovDar();
+      let m = minutaDarEmAndamento();
+      if (!m) {
+        const numero = Math.max(0, ...minutasDar.map((x) => x.numero)) + 1;
+        m = { id: novoId('dar-minuta'), numero, etapa: 'minuta', categorias: vigenteComoMinuta(), eventos: [] };
+        minutasDar.push(m);
+      } else if (m.etapa === 'no_ctgric') {
+        recusarDar('A minuta foi encaminhada ao CTGRIC e está só para leitura.', '55000');
+      } else if (m.etapa === 'no_cig') {
+        recusarDar('A minuta foi encaminhada ao CIG e está só para leitura.', '55000');
+      } else if (m.etapa === 'aprovada_cig') {
+        recusarDar('A minuta foi aprovada pelo CIG e aguarda a portaria; está só para leitura.', '55000');
+      }
+      const minuta = m;
+      // Confere tudo ANTES de mudar (o banco desfaz a transação inteira na recusa).
+      for (const c of lista) {
+        if (!categorias.some((x) => x.id === c.categoriaId)) recusarDar(`a categoria ${c.categoriaId} não está no Quadro 2.`, '22023');
+        if (!['baixo', 'moderado', 'pendente_dar'].includes(c.apetiteProposto)) {
+          recusarDar('apetite proposto inválido: use baixo, moderado ou pendente_dar.', '22023');
         }
+      }
+      for (const c of lista) {
+        const atual = minuta.categorias.find((x) => x.categoriaId === c.categoriaId)!;
+        atual.apetiteProposto = c.apetiteProposto;
+        // Sem `justificativa` (undefined), a que estava fica; '' apaga.
+        if (c.justificativa !== undefined) atual.justificativa = c.justificativa.trim() || undefined;
       }
     },
 
-    async alterarJustificativa(categoriaId, texto) {
-      const cat = categorias.find((c) => c.id === categoriaId);
-      if (!cat) naoEncontrado('Categoria não encontrada');
-      cat.justificativaDar = texto;
+    async encaminharMinutaDarCtgric(data) {
+      exigirCgovDar();
+      const m = minutaDarEmAndamento() ?? recusarDar('não há minuta da DAR em andamento.', 'P0002');
+      exigirEtapaDar(m, 'minuta', 'encaminhar ao CTGRIC');
+      const d = conferirDataDar(m, data, 'do encaminhamento ao CTGRIC');
+      m.eventos.push(eventoDar(m.id, { tipo: 'encaminhada_ctgric', dataEvento: d }, quemSou().id));
+      m.etapa = 'no_ctgric';
+    },
+
+    async registrarPortariaDar(p) {
+      exigirCgovDar();
+      const m =
+        minutaDarEmAndamento() ??
+        recusarDar('não há minuta aprovada pelo CIG aguardando portaria (a última já foi publicada). Atualize a página.', '55000');
+      exigirEtapaDar(m, 'aprovada_cig', 'registrar a portaria');
+      const numero = p.numero?.trim();
+      if (!numero) recusarDar('informe o número da portaria.', '22023');
+      const data = conferirDataDar(m, p.data, 'da portaria');
+      const link = conferirLinkDar(p.link);
+      m.portaria = { numero, dataPublicacao: data, link };
+      m.eventos.push(eventoDar(m.id, { tipo: 'portaria_registrada', dataEvento: data }, quemSou().id));
+      // O apetite passa a valer, só nas categorias que mudam (como o UPDATE da RPC).
+      for (const c of m.categorias) {
+        const cat = categorias.find((x) => x.id === c.categoriaId)!;
+        if (cat.apetiteDeclarado !== c.apetiteProposto) aplicarApetiteNaMemoria(cat.id, c.apetiteProposto);
+        cat.justificativaDar = c.justificativa ?? '';
+      }
+      m.etapa = 'publicada';
+    },
+
+    async retificarPortariaDar(p) {
+      exigirCgovDar();
+      const motivo = p.motivo?.trim();
+      if (!motivo) recusarDar('informe o motivo da retificação.', '22023');
+      const m = ultimaPublicadaDar();
+      if (!m?.portaria) recusarDar('não há portaria da DAR publicada para retificar.', 'P0002');
+      // A portaria que a pessoa viu ainda é a vigente? (igual à RPC)
+      if (p.minutaNumero !== m.numero) {
+        recusarDar(
+          'a portaria vigente mudou desde que você abriu a tela. Atualize a página e confira qual portaria retificar.',
+          '55000',
+        );
+      }
+      const numero = p.numero?.trim();
+      if (!numero) recusarDar('informe o número da portaria.', '22023');
+      if (!p.data) recusarDar('informe a data da portaria.', '22023');
+      if (!dataValida(p.data)) recusarDar('a data da portaria é inválida.', '22023');
+      if (p.data > hojeEmBrasilia()) recusarDar('a data da portaria não pode ser futura.', '22023');
+      const cig = m.eventos.filter((e) => e.tipo === 'deliberacao_cig' && e.resultado === 'aprovada').map((e) => e.dataEvento).sort().pop();
+      if (cig && p.data < cig) recusarDar(`a data da portaria não pode ser anterior à deliberação do CIG (${dataBr(cig)}).`, '22023');
+      // Nenhum passo de minuta POSTERIOR pode ficar antes da portaria corrigida (igual à RPC).
+      const proximo = minutasDar
+        .filter((x) => x.numero > m.numero)
+        .flatMap((x) => x.eventos.map((e) => ({ data: e.dataEvento, numero: x.numero })))
+        .sort((a, b) => a.data.localeCompare(b.data))[0];
+      if (proximo && p.data > proximo.data) {
+        recusarDar(
+          `a data da portaria não pode ser posterior ao primeiro passo da minuta nº ${proximo.numero} (${dataBr(proximo.data)}).`,
+          '22023',
+        );
+      }
+      const link = conferirLinkDar(p.link);
+      const antes = { ...m.portaria };
+      const depois: DadosPortariaDar = { numero, dataPublicacao: p.data, link };
+      if (antes.numero === depois.numero && antes.dataPublicacao === depois.dataPublicacao && (antes.link ?? '') === (depois.link ?? '')) {
+        recusarDar('a retificação não muda nada: confira o número, a data e o link.', '22023');
+      }
+      m.portaria = depois;
+      m.eventos.push(
+        eventoDar(m.id, { tipo: 'portaria_retificada', dataEvento: hojeEmBrasilia(), antes, depois, motivo }, quemSou().id),
+      );
     },
 
     /**
@@ -1049,4 +1365,7 @@ export function criarFonteDemonstracao(
       return copiar(eventos.slice(0, n));
     },
   };
+  // Só para os testes: grava o apetite "como dono" (ver publicarDarParaTeste).
+  GANCHOS_DE_TESTE.set(fonte, aplicarApetiteNaMemoria);
+  return fonte;
 }

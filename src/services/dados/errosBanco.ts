@@ -140,6 +140,41 @@ const TRAVAS_SEM_PREFIXO: Entrada[] = [
   ['Este KRI tem alerta em aberto: comunique à CGOV antes de apagar', 'Este KRI tem alerta em aberto: comunique o alerta à CGOV antes de apagar o KRI.', 'estado'],
 ];
 
+/**
+ * Rito da DAR (LAC-08, migração 20261127001). As mensagens das RPCs do rito já são
+ * frases prontas em português, algumas com valores no meio (a etapa, uma data).
+ * Por isso NÃO trocamos o texto: só tiramos o prefixo "RADAR:" e escolhemos o TIPO.
+ * Precisam vir ANTES do plano B por código: as RPCs usam 22023 e 55000, que lá
+ * virariam "Informe o motivo." e "O risco mudou de situação" (frases erradas aqui).
+ * Ex.: { code: '55000', message: 'RADAR: não é possível registrar a portaria: a minuta
+ *      está na etapa "no CIG".' } -> 'Não é possível registrar a portaria: a minuta
+ *      está na etapa "no CIG".' (tipo 'estado')
+ */
+const RITO_DAR: Array<[trecho: string, tipo: TipoErroRadar]> = [
+  ['somente a CGOV registra o rito da DAR', 'permissao'],
+  ['está só para leitura', 'estado'],
+  ['outra minuta da DAR acabou de ser aberta', 'estado'],
+  [': a minuta está na etapa', 'estado'],
+  ['não há minuta aprovada pelo CIG aguardando portaria', 'estado'],
+  ['não há minuta da DAR em andamento', 'estado'],
+  ['não há portaria da DAR publicada para retificar', 'estado'],
+  ['a portaria vigente mudou desde que você abriu a tela', 'estado'],
+  ['do encaminhamento ao CTGRIC', 'validacao'],
+  ['da manifestação do CTGRIC', 'validacao'],
+  ['do encaminhamento ao CIG', 'validacao'],
+  ['da deliberação do CIG', 'validacao'],
+  ['a data da portaria', 'validacao'],
+  ['informe o número da portaria', 'validacao'],
+  ['informe o motivo da retificação', 'validacao'],
+  ['a retificação não muda nada', 'validacao'],
+  ['o link da portaria deve começar', 'validacao'],
+  ['envie a lista de categorias da minuta', 'validacao'],
+  ['não está no Quadro 2', 'validacao'],
+  ['apetite proposto inválido', 'validacao'],
+  ['resultado do CTGRIC inválido', 'validacao'],
+  ['resultado do CIG inválido', 'validacao'],
+];
+
 /** Frases por código de erro do PostgreSQL / PostgREST (plano B). */
 const POR_CODIGO: Record<string, [string, TipoErroRadar]> = {
   '42501': ['Você não tem permissão para esta ação.', 'permissao'],
@@ -183,6 +218,12 @@ export function traduzirErroBanco(erro: unknown): ErroRadar {
     }
   }
 
+  // 2a) Rito da DAR: a frase do banco vale como está (sem o prefixo).
+  if (mensagem.startsWith('RADAR:')) {
+    for (const [trecho, tipo] of RITO_DAR) {
+      if (mensagem.includes(trecho)) return new ErroRadar(capitalizar(mensagem.slice('RADAR:'.length)), tipo, codigo);
+    }
+  }
   // 2b) Travas de exclusão sem o prefixo "RADAR:" (alerta do KRI e comunicações à CGOV).
   for (const [inicio, frase, tipo] of TRAVAS_SEM_PREFIXO) {
     if (mensagem.startsWith(inicio)) return new ErroRadar(frase, tipo, codigo);
