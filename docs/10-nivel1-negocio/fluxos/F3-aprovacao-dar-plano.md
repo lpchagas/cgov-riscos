@@ -114,7 +114,7 @@ classDef lacuna fill:#fff3cd,stroke:#b58900,color:#000
 
 Resolvidos no texto saneado e já refletidos no fluxo: F5-01, F5-01b, F5-02, F5-03, F5-03b, F5-04, F5-05, F5-06, F5-07, F5-08, F5-09, F5-10, F3-02 e F3-03.
 
-Lacunas norma × sistema (diagnóstico §5.4): **LAC-01** (carteira, consolidação, devolução, ressalva, versões e calendário) em F3.01 a F3.06; **LAC-02** (CTGRIC, CIG, publicação e reapresentação) em F3.07 a F3.14; **LAC-08** (rito da DAR; hoje a CGOV altera o apetite direto em `/dar`) em F3.03, F3.07, F3.10 e F3.11; **LAC-11** (fluxo interno de 3 degraus, [[FS-01-validacao-interna-risco]]) antes do F3.02.
+Lacunas norma × sistema (diagnóstico §5.4): **LAC-01** (carteira, consolidação, devolução, ressalva, versões e calendário) em F3.01 a F3.06; **LAC-02** (CTGRIC, CIG, publicação e reapresentação) em F3.07 a F3.14; **LAC-08** (rito da DAR; resolvida no código e no banco local em 2026-12-02: a minuta, o CTGRIC, o CIG e a portaria da DAR estão no banco, e o apetite só muda pela portaria, [[0022-apetite-so-muda-pela-portaria-da-dar|ADR-0022]]; telas do CTGRIC e do CIG na P-05) em F3.03, F3.07, F3.10 e F3.11; **LAC-11** (fluxo interno de 3 degraus, [[FS-01-validacao-interna-risco]]) antes do F3.02.
 
 ## Versão da minuta da Metodologia, texto original (histórico)
 

@@ -8,8 +8,8 @@ entre as tabelas, e a [[normalizacao]], que analisa as repetições.
 **De onde vem:** do banco local com as 12 primeiras migrações aplicadas (até `20261117001`), lido em 2026-11-21 no
 `information_schema` (colunas, tipos e nulos) e no `pg_constraint` (os valores dos `CHECK`), e da 13ª e da 14ª migrações
 (`20261122001` e `20261122004`), acrescentadas em 2026-11-22 a partir dos próprios arquivos (a tabela `subcategorias_risco`, a
-saída de `categorias_risco.subcategorias_permitidas`, a tabela `kri_riscos` e a troca de `indicadores_kri.risco_id` por `objeto_id`, LAC-03). Em 2026-11-25, as duas migrações do alerta do KRI e das comunicações (`20261123002` e `20261123003`, LAC-03 e LAC-04) entraram a partir dos próprios arquivos: 4 tabelas novas (`feriados`, `alertas_kri`, `comunicacoes_cgov` e `comunicacoes_riscos`), 4 colunas novas em tabelas antigas (`limite_operador`, `limite_valor` e `limite_unidade` em `indicadores_kri`; `valor_numerico` em `medicoes_kri`) e 2 visões. São, agora, **18 tabelas e 175 colunas** (a conta anterior, de **14 tabelas e 145 colunas**, era: 138, mais as 5 da
-tabela `subcategorias_risco`, menos a coluna JSONB que saiu, mais as 3 de `kri_riscos`; a troca de `risco_id` por `objeto_id` não muda a conta); o 175 foi conferido contando as linhas de colunas deste dicionário, não por nova leitura do banco. Os significados foram escritos a partir dos comentários das migrações e das regras
+saída de `categorias_risco.subcategorias_permitidas`, a tabela `kri_riscos` e a troca de `indicadores_kri.risco_id` por `objeto_id`, LAC-03). Em 2026-11-25, as duas migrações do alerta do KRI e das comunicações (`20261123002` e `20261123003`, LAC-03 e LAC-04) entraram a partir dos próprios arquivos: 4 tabelas novas (`feriados`, `alertas_kri`, `comunicacoes_cgov` e `comunicacoes_riscos`), 4 colunas novas em tabelas antigas (`limite_operador`, `limite_valor` e `limite_unidade` em `indicadores_kri`; `valor_numerico` em `medicoes_kri`) e 2 visões. Em 2026-12-02, a migração do rito da DAR (`20261127001`, LAC-08) entrou do próprio arquivo: 4 tabelas novas (`dar_minutas`, `dar_minuta_categorias`, `dar_rito_eventos` e `dar_portarias`, 26 colunas) e 1 visão (`dar_situacao`), sem coluna nova em tabela antiga; as 7 funções de escrita do rito (`SECURITY DEFINER`, só da CGOV) estão no [[0022-apetite-so-muda-pela-portaria-da-dar|ADR-0022]]. São, agora, **22 tabelas e 201 colunas** (175 colunas de antes, mais as 26 das tabelas do rito; a conta de 18 tabelas e 175 colunas, por sua vez, vinha de **14 tabelas e 145 colunas**, que era: 138, mais as 5 da
+tabela `subcategorias_risco`, menos a coluna JSONB que saiu, mais as 3 de `kri_riscos`; a troca de `risco_id` por `objeto_id` não muda a conta); o 201 foi conferido contando as linhas de colunas deste dicionário, não por nova leitura do banco. Os significados foram escritos a partir dos comentários das migrações e das regras
 de [[regras-negocio]].
 
 ## Como ler
@@ -287,6 +287,56 @@ gatilho recusa mudar qualquer coluna além das três da ciência da CGOV, que ta
 | `comunicacoes_riscos` | `comunicacao_id` | `uuid` | não | chave primária (com `risco_id`); chave estrangeira para `comunicacoes_cgov` | Comunicação a que o risco foi ligado. | RN-086 | não |
 | `comunicacoes_riscos` | `risco_id` | `uuid` | não | chave primária (com `comunicacao_id`); chave estrangeira para `riscos` | Risco comunicado; a chave é restritiva (sem cascata): o banco recusa apagar risco comunicado. Obrigatório nas hipóteses I, II, III, V e no alerta do KRI. | RN-086 | não |
 
+### `dar_minutas`
+
+Criada pela migração `20261127001` (LAC-08, [[0022-apetite-so-muda-pela-portaria-da-dar|ADR-0022]]): uma linha por **rodada** do rito da DAR (minuta → CTGRIC → CIG → portaria). Todos com perfil ativo leem; ninguém logado grava direto, nem a CGOV: só as RPCs da CGOV (`salvar_minuta_dar`, `encaminhar_minuta_dar_ctgric`, `registrar_manifestacao_ctgric_dar`, `encaminhar_minuta_dar_cig`, `registrar_deliberacao_cig_dar`, `registrar_portaria_dar` e `retificar_portaria_dar`). O banco impede apagar ou esvaziar a tabela (gatilhos contra `DELETE` e `TRUNCATE`).
+
+| Tabela | Coluna | Tipo | Nulo? | Domínio | Significado | Regra | Dado pessoal |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `dar_minutas` | `id` | `uuid` | não | chave primária, gerada pelo banco | Identificador da minuta. | — | não |
+| `dar_minutas` | `numero` | `integer` | não | único, contador automático | Número da minuta que a tela mostra ("minuta nº 1"). | RN-061 | não |
+| `dar_minutas` | `etapa` | `text` | não | `minuta`, `no_ctgric`, `ressalvas`, `no_cig`, `aprovada_cig`, `publicada`; só uma minuta fora de `publicada` por vez (índice único parcial) | Em que ponto do rito a minuta está. A reprovação do CIG a devolve a `minuta`. | RN-057, RN-060, RN-061 | não |
+| `dar_minutas` | `criada_em` | `timestamptz` | não | padrão: agora | Quando a minuta foi aberta. | — | não |
+| `dar_minutas` | `criada_por` | `uuid` | sim | padrão: `auth.uid()` | Conta da CGOV que abriu a minuta (sem chave estrangeira, como nas demais trilhas). | — | sim (identifica a pessoa) |
+
+### `dar_minuta_categorias`
+
+| Tabela | Coluna | Tipo | Nulo? | Domínio | Significado | Regra | Dado pessoal |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `dar_minuta_categorias` | `minuta_id` | `uuid` | não | chave primária (com `categoria_id`); chave estrangeira para `dar_minutas` | Minuta a que a linha pertence. | RN-061 | não |
+| `dar_minuta_categorias` | `categoria_id` | `integer` | não | chave primária (com `minuta_id`); chave estrangeira para `categorias_risco` | Categoria do Quadro 2. | RN-015 | não |
+| `dar_minuta_categorias` | `apetite_proposto` | `text` | não | `baixo`, `moderado`, `pendente_dar` | Apetite **proposto** para a categoria; o vigente continua em `categorias_risco.apetite_declarado` até a portaria. Só muda nas etapas `minuta` e `ressalvas`. | RN-055, RN-056 | não |
+| `dar_minuta_categorias` | `justificativa` | `text` | sim | — | Justificativa da proposta. | — | pode conter (texto livre) |
+
+### `dar_rito_eventos`
+
+Histórico **imutável** do rito: o banco recusa `UPDATE` e `DELETE` até para o dono, e o `TRUNCATE`. É a trilha do rito (a tabela não está entre as 8 auditadas por `auditoria_log`: pendência conhecida).
+
+| Tabela | Coluna | Tipo | Nulo? | Domínio | Significado | Regra | Dado pessoal |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `dar_rito_eventos` | `id` | `bigint` | não | chave primária, contador automático | Dá a ordem exata dos eventos, mesmo na mesma transação. | — | não |
+| `dar_rito_eventos` | `minuta_id` | `uuid` | não | chave estrangeira para `dar_minutas` | Minuta do evento. | RN-061 | não |
+| `dar_rito_eventos` | `tipo` | `text` | não | `encaminhada_ctgric`, `manifestacao_ctgric`, `encaminhada_cig`, `deliberacao_cig`, `portaria_registrada`, `portaria_retificada` | Passo do rito. | RN-057, RN-060, RN-061 | não |
+| `dar_rito_eventos` | `data_evento` | `date` | não | finita e a partir de 2000-01-01; nunca futura, e nunca anterior à do passo anterior (conferido pela RPC) | Data do passo. | RN-066 | não |
+| `dar_rito_eventos` | `resultado` | `text` | sim | só na manifestação do CTGRIC (`favoravel`, `com_ressalvas`, `desfavoravel`) e na deliberação do CIG (`aprovada`, `reprovada`); nos demais, vazio | Resultado do colegiado. | RN-057, RN-061, RN-070 | não |
+| `dar_rito_eventos` | `observacao` | `text` | sim | — | Observação da CGOV sobre o passo. | — | pode conter (texto livre) |
+| `dar_rito_eventos` | `antes` | `jsonb` | sim | só em `portaria_retificada` | Dados da portaria antes da retificação (número, data e link). | RN-060 | não |
+| `dar_rito_eventos` | `depois` | `jsonb` | sim | só em `portaria_retificada` | Dados da portaria depois da retificação. | RN-060 | não |
+| `dar_rito_eventos` | `motivo` | `text` | sim | obrigatório e não vazio em `portaria_retificada`; vazio nos demais | Por que a CGOV retificou o registro. | RN-060 | pode conter (texto livre) |
+| `dar_rito_eventos` | `registrado_por` | `uuid` | sim | padrão: `auth.uid()` | Conta da CGOV que registrou o passo (sem chave estrangeira). | — | sim (identifica a pessoa) |
+| `dar_rito_eventos` | `registrado_em` | `timestamptz` | não | padrão: agora | Quando o passo foi registrado. | — | não |
+
+### `dar_portarias`
+
+| Tabela | Coluna | Tipo | Nulo? | Domínio | Significado | Regra | Dado pessoal |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `dar_portarias` | `minuta_id` | `uuid` | não | chave primária; chave estrangeira para `dar_minutas` | Minuta que a portaria publicou (uma portaria por minuta). | RN-060 | não |
+| `dar_portarias` | `numero` | `text` | não | não vazio | Número da portaria do Presidente. O banco **não** impede repetir o número (decisão da CGOV). | RN-060 | não |
+| `dar_portarias` | `data_publicacao` | `date` | não | finita, a partir de 2000-01-01; nunca futura; não anterior à deliberação do CIG | Data da portaria. | RN-060 | não |
+| `dar_portarias` | `link` | `text` | sim | começa por `http://` ou `https://` e tem endereço depois | Endereço da portaria publicada. | RN-060 | não |
+| `dar_portarias` | `registrada_em` | `timestamptz` | não | padrão: agora | Quando a CGOV registrou. | — | não |
+| `dar_portarias` | `registrada_por` | `uuid` | sim | padrão: `auth.uid()` | Conta da CGOV que registrou. | — | sim (identifica a pessoa) |
+
 ### Visões
 
 As visões abaixo não são tabelas (não entram na contagem de tabelas nem de colunas): são consultas fixas, com
@@ -296,6 +346,7 @@ As visões abaixo não são tabelas (não entram na contagem de tabelas nem de c
 | --- | --- | --- |
 | `alertas_kri_situacao` | `20261123002` | `vence_em` (10º dia útil depois da ciência), `dia_atual` (dias úteis desde a ciência, no máximo 99; no alerta encerrado conta até o encerramento), `vencido` (aberto e passou de 10) e `dias_uteis_vencido`. |
 | `comunicacoes_cgov_situacao` | `20261123003` | `prazo_dias_uteis` (da ciência ao envio), `no_prazo` (até 10), `vence_em` e `situacao` (`nova` ou `ciencia_registrada`). |
+| `dar_situacao` | `20261127001` | Uma linha: a minuta em andamento ou, sem ela, a última publicada (`minuta_id`, `minuta_numero`, `etapa`), as datas e os resultados do CTGRIC e do CIG da **rodada atual** (depois da última reprovação do CIG), a portaria da minuta (`portaria_numero`, `portaria_data`, `portaria_link`), o prazo das ressalvas (`dia_prazo` em dias úteis desde a manifestação do CTGRIC e `dentro_prazo`, até 10) e a portaria **vigente** (`portaria_vigente_minuta`, `portaria_vigente_numero`, `portaria_vigente_data`, `portaria_vigente_link`). Não mostra a reprovação do CIG (pendência conhecida). |
 
 ### `historico_fluxo`
 

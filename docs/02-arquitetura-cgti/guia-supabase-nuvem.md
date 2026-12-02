@@ -370,6 +370,29 @@ Exemplo: a revisão da interface pede um **campo novo** numa tabela.
 > existirem dados reais, faça antes uma **cópia cifrada** ([[guia-copia-restauracao]]) e teste a migração
 > numa restauração local dessa cópia.
 
+### 8.1 Roteiro: migração `20261127001` (rito da DAR) e front, juntos **[AUTORIZAÇÃO a cada passo]**
+
+**Estado em 2026-12-02:** a `20261127001_lac08_rito_dar.sql` existe só no banco **local** (LAC-08, [[0022-apetite-so-muda-pela-portaria-da-dar|ADR-0022]]). O front publicado hoje em <https://radar-icmbio.pages.dev> ainda grava o apetite direto em `categorias_risco`; depois da migração isso é recusado (`42501`). Por isso os passos 4 e 5 saem **um logo depois do outro**, sem pausa. Hoje ninguém entra no piloto (sem contas), então a janela entre os dois não afeta usuários.
+
+**O que a migração faz na nuvem** (é lá que a conversão tem efeito): cria 4 tabelas, a visão `dar_situacao` e 7 RPCs; fecha o `INSERT`, `UPDATE` e `DELETE` direto em `categorias_risco`; e, se alguma categoria tiver apetite sem portaria, devolve **todas** a "Pendente de DAR" e guarda os valores antigos como a **minuta nº 1** (`fn_dar_converter_sem_portaria`). A reavaliação dos riscos aprovados aplica a trava do risco crítico (LAC-13 e LAC-03): o aprovado sem tratamento ou sem KRI completo volta à **unidade**, mesmo que já fosse crítico (Alto e Extremo também). Por isso, no passo 1, conte também os aprovados que não têm KRI completo.
+
+| Passo | O que fazer | Onde | Autorização |
+| --- | --- | --- | --- |
+| 0 | Pré-condições: a PR da Fase 4 mesclada na `main`; `git status` limpo; `git switch main && git pull --ff-only && npm ci`; Docker e banco local no ar. | Computador | não |
+| 1 | Conferir o estado da nuvem **por leitura**: `select id, nome, apetite_declarado from public.categorias_risco order by id;` e a contagem de riscos aprovados (`select count(*) from public.riscos where status_fluxo = 'aprovado';`). Anotar o resultado aqui (seção 4). | SQL Editor (seção 5.1) | **sim** |
+| 2 | Prévia: `npx supabase db push --remote --dry-run`. Deve listar **só** a `20261127001_lac08_rito_dar.sql`. Se listar outra, **pare** (seção 9). | Terminal | **sim** |
+| 3 | Preparar o front **sem publicar**: `npm run build` em modo real, `npm run conferir:dist`, `npm run preparar:publicacao -- --destino cloudflare --origem https://bekqcwaolpbhpxzcdyhx.supabase.co` (comandos completos em [[guia-ambiente-piloto]], seção 3). | Terminal | não (só local) |
+| 4 | Aplicar a migração: `npx supabase db push --remote` (resposta `Y`). Esperado: `Applying migration 20261127001_lac08_rito_dar.sql...` e `Finished supabase db push.`; o aviso `NOTICE` da conversão diz quantas categorias voltaram a Pendente de DAR. | Terminal | **sim** |
+| 5 | **Logo em seguida**, publicar o front preparado no passo 3: `npx wrangler whoami` e `npx wrangler pages deploy dist --project-name radar-icmbio --branch main`. | Terminal | **sim** |
+| 6 | Conferir por leitura: as 4 tabelas `dar_*` e a visão `dar_situacao` existem; `categorias_risco` com todas em `pendente_dar` (se havia apetite antes, a minuta nº 1 guarda os valores); o `UPDATE` direto recusado; *Advisors* (seção 7.5); `npm run conferir:csp -- https://radar-icmbio.pages.dev/entrar`; abrir `/entrar` sem a faixa "Modo demonstração". | SQL Editor e navegador | **sim** (leitura) |
+| 7 | Registrar na seção 4 (histórico) e no `ESTADO-ATUAL.md`; marcar o cartão da LAC-08. | Repositório | não |
+
+> [!warning] Sem volta automática
+> A migração roda inteira ou não roda, mas **não há desfazer**. Se o passo 4 falhar, nada muda e o front
+> antigo continua certo. Se o passo 5 falhar **depois** do 4, não volte o front para a versão antiga (ela
+> quebra com o banco novo): corrija e publique de novo. Antes dos dados reais da D3, como a nuvem está
+> vazia, o risco é baixo; depois deles, faça antes a cópia cifrada ([[guia-copia-restauracao]]).
+
 ---
 
 ## 9. Se der errado

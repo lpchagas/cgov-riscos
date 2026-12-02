@@ -2,7 +2,7 @@
 
 > Origem: F3.08 a F3.10, F3.13 e F3.14 ([[F3-aprovacao-dar-plano]]); Metodologia 4.6.4 a 4.6.9; Política arts. 12, XI, e 13, §§ 1º a 3º; decisões F5-11 e F5-13 (não aplicadas ao texto) · RF: RF-124, RF-125, RF-126, RF-127, RF-128, RF-129, RF-133, RF-134, RF-135, RF-121, RF-195 · RN: RN-057, RN-058, RN-059, RN-061, RN-066, RN-068, RN-069, RN-070, RN-071, RN-072, RN-073, RN-074, RN-107, RN-108
 >
-> Situação: proposto (LAC-02)
+> Situação: parcial (a parte da DAR está no banco desde 2026-12-02 (LAC-08), sem tela: falta a P-05; o Plano continua proposto, LAC-02)
 
 ## Título
 
@@ -38,7 +38,7 @@ CGOV, como Secretaria-Executiva do CTGRIC. O CTGRIC e o CIG **não usam o sistem
 - 5a. **Plano reprovado (ou DAR reprovada, 4a).** A CGOV ajusta o instrumento reprovado (na 4a, a DAR e o Plano) conforme a deliberação e o reapresenta ao CIG em até 30 dias, para a primeira reunião subsequente, ordinária ou extraordinária (RN-071); o sistema mostra o prazo de 30 dias e guarda a versão reapresentada.
 - 5a.1. O sistema indica se a mudança é substancial pelos critérios do item 4.6.9 (altera o apetite de uma categoria, inclui ou exclui risco crítico, ou altera a resposta ao risco crítico) (RN-073, RN-074). Substancial: volta ao CTGRIC (passo 1) (RN-072). Não substancial: vai direto ao CIG (passo 4).
 - 5a.2. O CIG reclassifica a mudança, de substancial para não substancial ou o contrário: a CGOV registra a reclassificação (RN-108).
-- 6a. **Hoje:** nada disso é registrado no RADAR; o rito acontece fora do sistema, e a mudança de apetite vale na hora ([[UC-14-propor-declaracao-de-apetite-a-riscos]], exceção 4a) (LAC-02; não tratado pelo sistema; cartão LAC-02 no Kanban).
+- 6a. **Hoje:** a manifestação do CTGRIC e a deliberação do CIG sobre a **DAR** são registradas no banco (`registrar_manifestacao_ctgric_dar` e `registrar_deliberacao_cig_dar`, RF-124 e RF-127; `130` §2.7 a §2.10), mas sem tela: entram por SQL/RPC até a P-05. O que diz respeito ao **Plano** não é registrado e o rito do Plano acontece fora do sistema (LAC-02; não tratado pelo sistema; cartões LAC-02 e "Modelagem — P-05" no Kanban).
 
 ## Pós-condição de sucesso
 

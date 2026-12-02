@@ -21,7 +21,7 @@ Cada forma normal recebe um destes três resultados:
   O cartão está no [[quadro]], com a classe `#divida`.
 
 O ponto de partida foi o achado **E2** do diagnóstico [[2026-11-20-diagnostico-documentacao-radar]]. A
-estrutura analisada é a do [[der-logico]] (18 tabelas, estado final das migrações até `20261123003`).
+estrutura analisada é a do [[der-logico]] (22 tabelas, estado final das migrações até `20261127001`).
 As propostas abaixo continuam como foram escritas em 2026-11-21, **exceto a do § 2.1**, aplicada em 2026-11-22
 (migração `20261122001`, [[0019-categorias-e-subcategorias-literais-sem-conversao-automatica|ADR-0019]]); mudar o banco depende de plano autorizado e de nova migração.
 
@@ -48,6 +48,10 @@ naturais (`codigo_radar`, `email`, `proc_id`, `icmbio_id`, `nome` da categoria) 
 | `alertas_kri` | `id` | conforme | conforme | conforme; ligação guardada nos dois sentidos aceita (§ 3.11) |
 | `comunicacoes_cgov` | `id`; `alerta_id` (único) | conforme (`supre` é lista de valores fixos, § 3.11) | conforme | conforme; ligação nos dois sentidos aceita (§ 3.11) |
 | `comunicacoes_riscos` | `(comunicacao_id, risco_id)` | conforme | conforme | conforme (§ 3.11) |
+| `dar_minutas` | `id`; `numero` | conforme | conforme | conforme; `etapa` guardada, aceita (§ 3.12) |
+| `dar_minuta_categorias` | `(minuta_id, categoria_id)` | conforme | conforme | conforme (§ 3.12) |
+| `dar_rito_eventos` | `id` | conforme (`antes` e `depois` são fotos, § 3.12) | conforme | conforme (§ 3.12) |
+| `dar_portarias` | `minuta_id` | conforme | conforme | conforme (§ 3.12) |
 | `historico_fluxo` | `id`; `sequencia` | conforme | conforme | conforme (§ 3.3) |
 | `auditoria_log` | `id` | conforme (§ 3.4) | conforme | conforme |
 
@@ -407,6 +411,21 @@ erDiagram
       que desfaz tudo se o alerta não puder ser encerrado; (c) ninguém escreve em `alertas_kri` direto
       (sem política de escrita). Custo: se alguém mexesse nas duas colunas à mão, poderiam divergir; por isso
       a escrita fica só no gatilho.
+12. **Rito da DAR (LAC-08, migração `20261127001`; conforme).**
+    - `dar_minutas`: `id → todas`; `numero` é chave candidata (contador único). A `etapa` é **guardada**, embora
+      pudesse ser deduzida dos eventos de `dar_rito_eventos`: é o estado de uma máquina de etapas que as RPCs
+      conferem com `FOR UPDATE` (cada passo exige a etapa anterior), e o índice único parcial garante uma só
+      minuta fora de `publicada`. Aceita: ninguém grava a etapa fora das RPCs, que gravam o evento e a etapa
+      na mesma transação.
+    - `dar_minuta_categorias`: chave `(minuta_id, categoria_id)`; `apetite_proposto` e `justificativa`
+      dependem da chave inteira (nenhuma dependência parcial). O apetite **vigente** não é copiado para cá:
+      continua só em `categorias_risco`.
+    - `dar_rito_eventos`: `id → todas`. `antes` e `depois` (`jsonb`) são **fotos** da portaria no momento da
+      retificação, para o histórico não se perder; são imutáveis (gatilho contra `UPDATE`, `DELETE` e
+      `TRUNCATE`), então não podem ficar desatualizadas, e a 1FN está conforme como nas demais colunas `jsonb`
+      de trilha (`auditoria_log`).
+    - `dar_portarias`: `minuta_id → todas`; sem coluna que dependa de outra fora da chave. `dia_prazo` e
+      `dentro_prazo` saem da visão `dar_situacao`, não são gravados.
 
 ## 4. Cartões criados no Kanban
 

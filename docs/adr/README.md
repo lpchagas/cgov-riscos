@@ -37,6 +37,7 @@ problema, o que foi decidido e o que isso custa. Usamos o modelo de Michael Nyga
 | [[0019-categorias-e-subcategorias-literais-sem-conversao-automatica]] | Categorias do Quadro 2 e subcategorias do Quadro 3 literais, sem conversão automática | Accepted |
 | [[0020-tabela-da-skill-com-18-colunas]] | Tabela da skill com 18 colunas, evidência com marcador e avisos no lugar dos silêncios do importador | Accepted |
 | [[0021-alerta-do-kri-e-comunicacoes-no-banco]] | Alerta do KRI e comunicações à CGOV calculados e guardados no banco | Accepted |
+| [[0022-apetite-so-muda-pela-portaria-da-dar]] | O apetite da DAR só muda pelo registro da portaria, depois da minuta, do CTGRIC e do CIG | Accepted |
 
 ## Decisões antigas
 
