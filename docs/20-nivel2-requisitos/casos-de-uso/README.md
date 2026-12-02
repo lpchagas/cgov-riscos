@@ -48,18 +48,18 @@ preside e a publicação acontecem fora do sistema. O que os colegiados decidem 
 | [[UC-11-devolver-risco-para-ajuste\|UC-11]] | Devolver risco para ajuste | Validador ou homologador (CGOV sem ator efetivo) | implementado; fluxo interno sem base nas minutas (LAC-11) |
 | [[UC-12-elaborar-ficha-preliminar-de-risco\|UC-12]] | Elaborar ficha preliminar de risco | CGOV | implementado |
 | [[UC-13-importar-riscos-da-tabela-da-skill\|UC-13]] | Importar riscos da tabela da skill | Gestor de riscos / CGOV | implementado |
-| [[UC-14-propor-declaracao-de-apetite-a-riscos\|UC-14]] | Propor a Declaração de Apetite a Riscos | CGOV | parcial (LAC-08: hoje a CGOV altera o apetite direto) |
+| [[UC-14-propor-declaracao-de-apetite-a-riscos\|UC-14]] | Propor a Declaração de Apetite a Riscos | CGOV | implementado (LAC-08: o apetite só muda pela portaria; telas do CTGRIC e do CIG na P-05) |
 | [[UC-15-registrar-medicao-de-kri-e-tratar-alerta\|UC-15]] | Registrar medição de KRI e tratar alerta | Gestor de riscos | parcial (LAC-03: falta o alerta, RF-102) |
 | [[UC-16-comunicar-fato-de-risco-a-cgov\|UC-16]] | Comunicar fato de risco à CGOV (6 hipóteses) | Gestor de riscos | proposto (LAC-04) |
 | [[UC-17-verificar-e-consolidar-plano\|UC-17]] | Verificar e consolidar o Plano de Gestão de Riscos | CGOV | proposto (LAC-01) |
-| [[UC-18-registrar-manifestacao-ctgric-e-deliberacao-cig\|UC-18]] | Registrar a manifestação do CTGRIC e a deliberação do CIG sobre a DAR e o Plano | CGOV (secretaria) | proposto (LAC-02) |
+| [[UC-18-registrar-manifestacao-ctgric-e-deliberacao-cig\|UC-18]] | Registrar a manifestação do CTGRIC e a deliberação do CIG sobre a DAR e o Plano | CGOV (secretaria) | parcial (DAR no banco, sem tela; o Plano segue na LAC-02) |
 | [[UC-19-emitir-relatorio-trimestral\|UC-19]] | Emitir relatório trimestral ao CTGRIC e ao CIG | CGOV | proposto (LAC-05) |
 | [[UC-20-consultar-painel-e-trilha-de-auditoria\|UC-20]] | Consultar painel e trilha de auditoria | Qualquer perfil com acesso | implementado |
 | [[UC-21-comunicar-risco-critico-para-o-plano\|UC-21]] | Comunicar risco crítico para composição do Plano | Gestor de riscos | proposto (LAC-01) |
 | [[UC-22-acompanhar-carteira-critica-e-cobrar-pendencias\|UC-22]] | Acompanhar a carteira crítica e cobrar pendências | CGOV | proposto (LAC-09) |
 | [[UC-23-revisar-plano-de-gestao-de-riscos\|UC-23]] | Revisar o Plano de Gestão de Riscos | CGOV | proposto (LAC-07) |
 | [[UC-24-reavaliar-risco\|UC-24]] | Reavaliar risco (anual ou por fato) | Gestor de riscos | proposto (LAC-10) |
-| [[UC-25-registrar-publicacao-da-dar-e-do-plano\|UC-25]] | Registrar a publicação da DAR e do Plano | CGOV (secretaria) | proposto (LAC-02) |
+| [[UC-25-registrar-publicacao-da-dar-e-do-plano\|UC-25]] | Registrar a publicação da DAR e do Plano | CGOV (secretaria) | parcial (portaria da DAR pela P-10; o Plano segue na LAC-02) |
 | [[UC-26-registrar-avaliacao-gerencial-anual\|UC-26]] | Registrar a avaliação gerencial anual | CGOV | proposto (LAC-06) |
 
 ## Uniões e divisões

@@ -153,14 +153,14 @@ Nota 1 (RF-056): o risco `preliminar_cgov` nasce hoje no importador (`/importar`
 
 | Dispositivo normativo | RN | RF | UC | Tela (rota) | Tela | Tabela/função SQL | Teste |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Metodologia Anexo III, diretrizes e tabela por tipologia / Regra do sistema (valor `pendente_dar`, migração `20261109001`) | RN-055, RN-010 | RF-086 | UC-14 | `/dar` | Apetite (DAR) | `categorias_risco` | pgTAP `073` bl. 3; `darPagina.spec.ts` |
+| Metodologia Anexo III, diretrizes e tabela por tipologia / Regra do sistema (valor `pendente_dar`, migração `20261109001`) | RN-055, RN-010 | RF-086 | UC-14 | `/dar` | Apetite (DAR) | `categorias_risco` | pgTAP `073` bl. 3 a 5; pgTAP `130` §1.2; `darPagina.spec.ts` |
 | Metodologia item 2, V; Política art. 8º, § 1º / Metodologia Anexo III, diretriz do apetite Baixo / … | RN-005, RN-008, RN-009 | RF-087 | UC-06 | `/dar`; `/riscos` | Apetite (DAR); Riscos (lista) | `trigger_calcular_risco_radar`; `categorias_risco` | `darPagina.spec.ts`; `filtrosERotulos.spec.ts` |
 | Regra do sistema (valor `pendente_dar`, migração `20261109001`) | RN-010 | RF-088 | UC-06 | `/dar`; `/riscos` | Apetite (DAR); Riscos (lista) | `trigger_calcular_risco_radar`; `categorias_risco` | `calculadoraRiscoRadar.spec.ts` |
-| Regra do sistema (decisões P-B1-8 e B11-5, que citam a Política art. 8º, § 2º, minuta original) | RN-054 | RF-089 | UC-14 | `/dar` | Apetite (DAR) | — (prévia no navegador) | `darPagina.spec.ts` |
-| Regra do sistema ([[matriz-acesso-responsabilidades]] §5) | RN-056 | RF-090 | UC-14 | `/dar` | Apetite (DAR) | `categorias_risco` | pgTAP `041` bl. 8; pgTAP `073` bl. 1; `darPagina.spec.ts` |
-| Regra do sistema (decisões P-B1-8 e B11-5, que citam a Política art. 8º, § 2º, minuta original) | RN-054 | RF-091 | UC-10, UC-14, UC-25 | `/dar` | Apetite (DAR) | `fn_dar_reavaliar_aprovados` | pgTAP `073` bl. 3 a 5; `integracao/fonteSupabaseGravacao.spec.ts` |
-| Metodologia 4.6.4; Política art. 13, § 1º (texto saneado) | RN-061 | RF-092 | UC-14 | a prototipar | P-01 (a prototipar) | — | — (não iniciado, LAC-08) |
-| Política art. 12, XI; Metodologia 4.6.6 (texto saneado) / Metodologia 4.6.7 (texto saneado) | RN-057, RN-060 | RF-093 | UC-14, UC-25 | `/dar` (hoje vale na hora) | Apetite (DAR) | `categorias_risco` | — (não iniciado, LAC-08) |
+| Regra do sistema (decisões P-B1-8 e B11-5, que citam a Política art. 8º, § 2º, minuta original) | RN-054 | RF-089 | UC-14 | `/dar`; `/plano/publicacao` | Apetite (DAR); Publicação (DAR e Plano) | — (prévia no navegador) | `darPagina.spec.ts`; `publicacaoPagina.spec.ts` |
+| Regra do sistema ([[matriz-acesso-responsabilidades]] §5) | RN-056 | RF-090 | UC-14 | `/dar`; `/plano/publicacao` | Apetite (DAR); Publicação (DAR e Plano) | `categorias_risco` (sem `UPDATE`); RPCs do rito | pgTAP `041` bl. 8; pgTAP `073` bl. 1; pgTAP `130` §1.4, §2.1 e §3.1; `darPagina.spec.ts`; `publicacaoPagina.spec.ts` |
+| Regra do sistema (decisões P-B1-8 e B11-5, que citam a Política art. 8º, § 2º, minuta original) | RN-054 | RF-091 | UC-10, UC-14, UC-25 | `/dar` | Apetite (DAR) | `fn_dar_reavaliar_aprovados` | pgTAP `073` bl. 3 a 5; pgTAP `130` §3.3; `integracao/fonteSupabaseGravacao.spec.ts`; `darStore.spec.ts` |
+| Metodologia 4.6.4; Política art. 13, § 1º (texto saneado) | RN-061 | RF-092 | UC-14 | `/dar` (aba Proposta e rito) | P-01: Apetite (DAR) | `dar_minutas`; `dar_minuta_categorias`; `salvar_minuta_dar` | pgTAP `130` §2.2 e §2.3; `darPagina.spec.ts`; `darStore.spec.ts` |
+| Política art. 12, XI; Metodologia 4.6.6 (texto saneado) / Metodologia 4.6.7 (texto saneado) | RN-057, RN-060 | RF-093 | UC-14, UC-25 | `/dar`; `/plano/publicacao` | Apetite (DAR); P-10: Publicação (DAR e Plano) | `registrar_portaria_dar`; `categorias_risco` (sem `UPDATE`) | pgTAP `130` §1.4 e §3.3; `integracao/fonteSupabaseGravacao.spec.ts`; `publicacaoPagina.spec.ts` |
 
 ### 7. Monitoramento/KRI
 
@@ -209,17 +209,17 @@ Nota 1 (RF-056): o risco `preliminar_cgov` nasce hoje no importador (`/importar`
 | Metodologia 4.6.3 (texto saneado) | RN-065 | RF-118 | UC-17 | a prototipar | P-04 (a prototipar) | — | — (não iniciado, LAC-01) |
 | Metodologia 4.6.3 (texto saneado) | RN-065 | RF-119 | UC-17 | a prototipar | P-04 (a prototipar) | — | — (não iniciado, LAC-01) |
 | Decisão 20/11 não aplicada (F5-11) | RN-066 | RF-120 | UC-17 | a prototipar | P-04 (a prototipar) | — | — (não iniciado, LAC-01, LAC-02) |
-| Decisão 20/11 não aplicada (F5-11) | RN-066 | RF-195 | UC-14, UC-18 | a prototipar | P-01, P-05 (a prototipar) | — | — (não iniciado, LAC-08) |
+| Decisão 20/11 não aplicada (F5-11) | RN-066 | RF-195 | UC-14, UC-18 | `/dar` (aba Proposta e rito) | P-01: Apetite (DAR); P-05 (a prototipar) | `dar_situacao` (`dia_prazo`, `dentro_prazo`) | pgTAP `130` §2.7; `darPagina.spec.ts` (só o prazo das ressalvas; o resto: não iniciado) |
 | Metodologia 4.6.8 (texto saneado) / Decisão 20/11 não aplicada (F4-15) | RN-071, RN-110 | RF-121 | UC-17, UC-18, UC-23, UC-25 | a prototipar | P-04, P-05, P-08, P-10 (a prototipar) | — | — (não iniciado, LAC-01) |
-| Metodologia 4.6.4; Política art. 13, § 1º (texto saneado) | RN-061 | RF-122 | UC-14 | a prototipar | P-01 (a prototipar) | — | — (não iniciado, LAC-08) |
+| Metodologia 4.6.4; Política art. 13, § 1º (texto saneado) | RN-061 | RF-122 | UC-14 | `/dar` (aba Proposta e rito) | P-01: Apetite (DAR) | `dar_rito_eventos`; `encaminhar_minuta_dar_ctgric` | pgTAP `130` §2.5 e §2.6; `darPagina.spec.ts` |
 | Metodologia 4.6.3 (texto saneado) / Metodologia 4.6.4; Política art. 13, § 1º (texto saneado) | RN-065, RN-067 | RF-123 | UC-17 | a prototipar | P-04 (a prototipar) | — | — (não iniciado, LAC-02) |
-| Metodologia 4.6.4; Política art. 13, § 1º (texto saneado) / Política art. 13, § 3º (texto saneado) | RN-061, RN-070 | RF-124 | UC-18 | a prototipar | P-05 (a prototipar) | — | — (não iniciado, LAC-08) |
+| Metodologia 4.6.4; Política art. 13, § 1º (texto saneado) / Política art. 13, § 3º (texto saneado) | RN-061, RN-070 | RF-124 | UC-18 | — (só RPC; tela P-05 a prototipar) | P-05 (a prototipar) | `dar_rito_eventos`; `registrar_manifestacao_ctgric_dar` | pgTAP `130` §2.7 e §2.10 (no banco; tela na P-05) |
 | Metodologia 4.6.4; Política art. 13, § 1º (texto saneado) / Política art. 13, § 2º (texto saneado) / … | RN-067, RN-069, RN-070 | RF-125 | UC-18 | a prototipar | P-05 (a prototipar) | — | — (não iniciado, LAC-02) |
 | Metodologia 4.6.5; Política art. 13, § 1º (texto saneado) | RN-068, RN-107 | RF-126 | UC-18 | a prototipar | P-05 (a prototipar) | — | — (não iniciado, LAC-02) |
-| Política art. 12, XI; Metodologia 4.6.6 (texto saneado) | RN-057 | RF-127 | UC-18 | a prototipar | P-05 (a prototipar) | — | — (não iniciado, LAC-08) |
+| Política art. 12, XI; Metodologia 4.6.6 (texto saneado) | RN-057 | RF-127 | UC-18 | — (só RPC; tela P-05 a prototipar) | P-05 (a prototipar) | `dar_rito_eventos`; `registrar_deliberacao_cig_dar` | pgTAP `130` §2.9 e §2.10 (no banco; tela na P-05) |
 | Política art. 12, XI; Metodologia 4.6.6 (texto saneado) | RN-057 | RF-128 | UC-18 | a prototipar | P-05 (a prototipar) | — | — (não iniciado, LAC-02) |
 | Decisão 20/11 não aplicada (F5-13) | RN-058 | RF-129 | UC-18 | a prototipar | P-05 (a prototipar) | — | — (não iniciado, LAC-02) |
-| Metodologia 4.6.7 (texto saneado) | RN-060 | RF-130 | UC-25 | a prototipar | P-10 (a prototipar) | — | — (não iniciado, LAC-08) |
+| Metodologia 4.6.7 (texto saneado) | RN-060 | RF-130 | UC-25 | `/plano/publicacao` | P-10: Publicação (DAR e Plano) | `dar_portarias`; `registrar_portaria_dar`; `retificar_portaria_dar` | pgTAP `130` §3.2 a §3.7; `publicacaoPagina.spec.ts` |
 | Metodologia 4.6.7 (texto saneado) | RN-060 | RF-131 | UC-25 | a prototipar | P-10 (a prototipar) | — | — (não iniciado, LAC-02) |
 | Metodologia 4.6.7 (texto saneado) | RN-075 | RF-132 | UC-25 | a prototipar | P-10 (a prototipar) | — | — (não iniciado, LAC-02) |
 | Metodologia 4.6.8 (texto saneado) | RN-071 | RF-133 | UC-18 | a prototipar | P-05 (a prototipar) | — | — (não iniciado, LAC-02) |
@@ -388,10 +388,10 @@ Contagens feitas em 21/11/2026 sobre os catálogos e atualizadas em 22/11/2026 (
 | Medida | Quantidade | IDs |
 | --- | --- | --- |
 | Requisitos funcionais no catálogo | 195 | RF-001 a RF-195 |
-| RF implementados | 142 | — (135 de antes, mais RF-099, RF-102, RF-107, RF-108, RF-109, RF-111 e RF-192, de 2026-11-25) |
-| RF parciais | 4 | RF-035, RF-048, RF-063, RF-078 |
-| RF não iniciados | 49 | ver as linhas "— (não iniciado, ...)" da matriz |
-| RF com teste citado (implementados e parciais com teste do trecho feito) | 145 | 142 implementados + 3 parciais (RF-035, RF-048, RF-063) |
+| RF implementados | 148 | — (142 de antes, mais RF-092, RF-093, RF-122, RF-124, RF-127 e RF-130, de 2026-12-02; o RF-124 e o RF-127 só no banco, com a tela na P-05) |
+| RF parciais | 5 | RF-035, RF-048, RF-063, RF-078, RF-195 |
+| RF não iniciados | 42 | ver as linhas "— (não iniciado, ...)" da matriz |
+| RF com teste citado (implementados e parciais com teste do trecho feito) | 152 | 148 implementados + 4 parciais (RF-035, RF-048, RF-063, RF-195) |
 | RF implementados sem teste | 0 | nenhum |
 | RF parciais sem teste do trecho feito | 1 | RF-078 |
 | RF sem caso de uso | 4 | RF-014, RF-054, RF-060, RF-189 |
