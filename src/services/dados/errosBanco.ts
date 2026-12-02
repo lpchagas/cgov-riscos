@@ -158,6 +158,7 @@ const RITO_DAR: Array<[trecho: string, tipo: TipoErroRadar]> = [
   ['não há minuta aprovada pelo CIG aguardando portaria', 'estado'],
   ['não há minuta da DAR em andamento', 'estado'],
   ['não há portaria da DAR publicada para retificar', 'estado'],
+  ['a portaria vigente mudou desde que você abriu a tela', 'estado'],
   ['do encaminhamento ao CTGRIC', 'validacao'],
   ['da manifestação do CTGRIC', 'validacao'],
   ['do encaminhamento ao CIG', 'validacao'],

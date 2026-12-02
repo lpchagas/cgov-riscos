@@ -355,7 +355,10 @@ export function criarFonteDemonstracao(
   }
   function conferirLinkDar(link: string | undefined): string | undefined {
     const l = link?.trim() || undefined;
-    if (l && !/^https?:\/\//i.test(l)) recusarDar('o link da portaria deve começar com http:// ou https://.', '22023');
+    // Igual à fn_dar_conferir_link: "https://" sozinho, sem endereço, é recusado.
+    if (l && !/^https?:\/\/[^\s/?#]\S*$/i.test(l)) {
+      recusarDar('o link da portaria deve começar com http:// ou https:// e trazer o endereço.', '22023');
+    }
     return l;
   }
 
@@ -1184,7 +1187,8 @@ export function criarFonteDemonstracao(
       const ultimo = (tipo: EventoRitoDar['tipo']) => [...rodada].reverse().find((e) => e.tipo === tipo);
       const manifestacao = ultimo('manifestacao_ctgric');
       const deliberacao = ultimo('deliberacao_cig');
-      const vigente = ultimaPublicadaDar()?.portaria;
+      const vigenteMinuta = ultimaPublicadaDar();
+      const vigente = vigenteMinuta?.portaria;
       const diaPrazo =
         alvo.etapa === 'ressalvas' && manifestacao ? diasUteisEntre(manifestacao.dataEvento, hojeEmBrasilia()) : undefined;
       const situacao: SituacaoDar = {
@@ -1202,6 +1206,7 @@ export function criarFonteDemonstracao(
         portariaLink: alvo.portaria?.link,
         diaPrazo,
         dentroPrazo: diaPrazo === undefined ? undefined : diaPrazo <= 10,
+        portariaVigenteMinuta: vigenteMinuta?.numero,
         portariaVigenteNumero: vigente?.numero,
         portariaVigenteData: vigente?.dataPublicacao,
         portariaVigenteLink: vigente?.link,
@@ -1277,6 +1282,13 @@ export function criarFonteDemonstracao(
       if (!motivo) recusarDar('informe o motivo da retificação.', '22023');
       const m = ultimaPublicadaDar();
       if (!m?.portaria) recusarDar('não há portaria da DAR publicada para retificar.', 'P0002');
+      // A portaria que a pessoa viu ainda é a vigente? (igual à RPC)
+      if (p.minutaNumero !== m.numero) {
+        recusarDar(
+          'a portaria vigente mudou desde que você abriu a tela. Atualize a página e confira qual portaria retificar.',
+          '55000',
+        );
+      }
       const numero = p.numero?.trim();
       if (!numero) recusarDar('informe o número da portaria.', '22023');
       if (!p.data) recusarDar('informe a data da portaria.', '22023');
@@ -1284,6 +1296,17 @@ export function criarFonteDemonstracao(
       if (p.data > hojeEmBrasilia()) recusarDar('a data da portaria não pode ser futura.', '22023');
       const cig = m.eventos.filter((e) => e.tipo === 'deliberacao_cig' && e.resultado === 'aprovada').map((e) => e.dataEvento).sort().pop();
       if (cig && p.data < cig) recusarDar(`a data da portaria não pode ser anterior à deliberação do CIG (${dataBr(cig)}).`, '22023');
+      // Nenhum passo de minuta POSTERIOR pode ficar antes da portaria corrigida (igual à RPC).
+      const proximo = minutasDar
+        .filter((x) => x.numero > m.numero)
+        .flatMap((x) => x.eventos.map((e) => ({ data: e.dataEvento, numero: x.numero })))
+        .sort((a, b) => a.data.localeCompare(b.data))[0];
+      if (proximo && p.data > proximo.data) {
+        recusarDar(
+          `a data da portaria não pode ser posterior ao primeiro passo da minuta nº ${proximo.numero} (${dataBr(proximo.data)}).`,
+          '22023',
+        );
+      }
       const link = conferirLinkDar(p.link);
       const antes = { ...m.portaria };
       const depois: DadosPortariaDar = { numero, dataPublicacao: p.data, link };

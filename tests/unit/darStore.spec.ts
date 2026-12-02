@@ -71,7 +71,12 @@ describe('darStore', () => {
     usar('cgov', 'aprovada_cig');
     const s = useDarStore();
     await s.registrarPortaria({ numero: '1/2026', data: hojeEmBrasilia() });
-    await s.retificarPortaria({ numero: '1/2026-A', data: hojeEmBrasilia(), motivo: 'Número errado.' });
+    await s.retificarPortaria({
+      minutaNumero: s.situacao!.portariaVigenteMinuta!,
+      numero: '1/2026-A',
+      data: hojeEmBrasilia(),
+      motivo: 'Número errado.',
+    });
     expect(s.situacao!.portariaNumero).toBe('1/2026-A');
     expect(s.situacao!.eventos.some((e) => e.tipo === 'portaria_retificada')).toBe(true);
   });

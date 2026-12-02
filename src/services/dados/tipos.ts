@@ -256,6 +256,8 @@ export interface SituacaoDar {
   diaPrazo?: number;
   /** diaPrazo <= 10 (só na etapa 'ressalvas'). Passar de 10 é aviso, não bloqueio. */
   dentroPrazo?: boolean;
+  /** Número da MINUTA da portaria vigente: a P-10 o devolve ao retificar, para a RPC saber qual portaria a pessoa viu. */
+  portariaVigenteMinuta?: number;
   portariaVigenteNumero?: string;
   portariaVigenteData?: string;
   portariaVigenteLink?: string;
@@ -331,7 +333,7 @@ export interface FonteDados {
   /** 'aprovada_cig' → 'publicada'. É aqui que o apetite passa a valer (e os riscos são reavaliados). */
   registrarPortariaDar(p: NovaPortariaDar): Promise<void>;
   /** Corrige a última portaria publicada, com motivo. NÃO muda o apetite nem a criticidade. */
-  retificarPortariaDar(p: NovaPortariaDar & { motivo: string }): Promise<void>;
+  retificarPortariaDar(p: NovaPortariaDar & { motivo: string; minutaNumero: number }): Promise<void>;
 
   // Leituras de histórico:
   lerAuditoria(f: FiltrosAuditoria, limite?: number): Promise<EventoAuditoria[]>;

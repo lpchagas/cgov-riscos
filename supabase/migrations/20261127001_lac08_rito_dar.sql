@@ -94,11 +94,15 @@ CREATE TABLE public.dar_rito_eventos (
   registrado_por  uuid DEFAULT auth.uid(),
   registrado_em   timestamptz NOT NULL DEFAULT now(),
   -- O resultado só existe na manifestação do CTGRIC e na deliberação do CIG,
-  -- e cada um tem a sua lista.
+  -- e cada um tem a sua lista. `resultado IS NOT NULL` é necessário: no SQL,
+  -- `NULL IN (...)` dá "desconhecido" (NULL), e o CHECK aceita NULL como se
+  -- fosse verdadeiro (revisão do CodeRabbit na PR #24).
   CONSTRAINT dar_rito_eventos_resultado_check CHECK (
     CASE tipo
-      WHEN 'manifestacao_ctgric' THEN resultado IN ('favoravel', 'com_ressalvas', 'desfavoravel')
-      WHEN 'deliberacao_cig'     THEN resultado IN ('aprovada', 'reprovada')
+      WHEN 'manifestacao_ctgric' THEN resultado IS NOT NULL
+                                      AND resultado IN ('favoravel', 'com_ressalvas', 'desfavoravel')
+      WHEN 'deliberacao_cig'     THEN resultado IS NOT NULL
+                                      AND resultado IN ('aprovada', 'reprovada')
       ELSE resultado IS NULL
     END),
   -- A retificação guarda o antes, o depois e o motivo; os outros não.
@@ -165,6 +169,22 @@ CREATE TRIGGER trg_dar_portarias_sem_apagar
   BEFORE DELETE ON public.dar_portarias
   FOR EACH ROW EXECUTE FUNCTION public.fn_dar_sem_apagar();
 
+-- TRUNCATE não dispara os gatilhos de linha acima (BEFORE DELETE/UPDATE).
+-- Sem estes, uma limpeza administrativa apagaria o rito inteiro sem aviso
+-- (revisão do CodeRabbit na PR #24). Gatilhos de comando: um por tabela.
+CREATE TRIGGER trg_dar_evento_sem_truncar
+  BEFORE TRUNCATE ON public.dar_rito_eventos
+  FOR EACH STATEMENT EXECUTE FUNCTION public.fn_dar_evento_imutavel();
+CREATE TRIGGER trg_dar_minutas_sem_truncar
+  BEFORE TRUNCATE ON public.dar_minutas
+  FOR EACH STATEMENT EXECUTE FUNCTION public.fn_dar_sem_apagar();
+CREATE TRIGGER trg_dar_minuta_categorias_sem_truncar
+  BEFORE TRUNCATE ON public.dar_minuta_categorias
+  FOR EACH STATEMENT EXECUTE FUNCTION public.fn_dar_sem_apagar();
+CREATE TRIGGER trg_dar_portarias_sem_truncar
+  BEFORE TRUNCATE ON public.dar_portarias
+  FOR EACH STATEMENT EXECUTE FUNCTION public.fn_dar_sem_apagar();
+
 REVOKE EXECUTE ON FUNCTION public.fn_dar_evento_imutavel() FROM public, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION public.fn_dar_sem_apagar()      FROM public, anon, authenticated;
 
@@ -218,7 +238,7 @@ passos AS (
     (SELECT ev.resultado   FROM ev WHERE ev.tipo = 'deliberacao_cig'     ORDER BY ev.id DESC LIMIT 1) AS resultado_cig
 ),
 vigente AS (
-  SELECT p.numero, p.data_publicacao, p.link
+  SELECT m.numero AS minuta_numero, p.numero, p.data_publicacao, p.link
     FROM public.dar_portarias AS p
     JOIN public.dar_minutas AS m ON m.id = p.minuta_id
    ORDER BY m.numero DESC
@@ -242,6 +262,7 @@ SELECT a.id                        AS minuta_id,
        CASE WHEN a.etapa = 'ressalvas' AND ps.data_manifestacao_ctgric IS NOT NULL
             THEN public.fn_dias_uteis_entre(ps.data_manifestacao_ctgric, public.fn_hoje()) <= 10
        END                         AS dentro_prazo,
+       v.minuta_numero             AS portaria_vigente_minuta,
        v.numero                    AS portaria_vigente_numero,
        v.data_publicacao           AS portaria_vigente_data,
        v.link                      AS portaria_vigente_link
@@ -528,7 +549,11 @@ BEGIN
   END IF;
 
   FOR v_item IN SELECT jsonb_array_elements(p -> 'categorias') LOOP
+    -- Só aceita número INTEIRO: `2.6` não pode virar a categoria 3 (o cast
+    -- de numeric para integer arredonda). Ex.: 2 vale; 2.6 e 1e20 são recusados.
     v_cat := CASE WHEN jsonb_typeof(v_item -> 'categoria_id') = 'number'
+                       AND (v_item ->> 'categoria_id')::numeric BETWEEN 1 AND 2147483647
+                       AND (v_item ->> 'categoria_id')::numeric = trunc((v_item ->> 'categoria_id')::numeric)
                   THEN (v_item ->> 'categoria_id')::numeric::integer END;
     v_ap  := v_item ->> 'apetite_proposto';
     IF v_cat IS NULL OR NOT EXISTS (SELECT 1 FROM public.categorias_risco AS c WHERE c.id = v_cat) THEN
@@ -671,7 +696,8 @@ GRANT  EXECUTE ON FUNCTION public.registrar_deliberacao_cig_dar(text, date, text
 -- SEÇÃO 5 — RPCs da portaria e da retificação
 -- ============================================================================
 
--- fn_dar_conferir_link(link): vazio pode; preenchido, começa com http(s)://.
+-- fn_dar_conferir_link(link): vazio pode; preenchido, começa com http(s)://
+-- e traz um endereço, sem espaços. Ex.: "https://" sozinho é recusado.
 CREATE FUNCTION public.fn_dar_conferir_link(p_link text)
 RETURNS text
 LANGUAGE plpgsql
@@ -681,8 +707,8 @@ AS $$
 DECLARE
   v_link text := nullif(btrim(coalesce(p_link, '')), '');
 BEGIN
-  IF v_link IS NOT NULL AND v_link !~* '^https?://' THEN
-    RAISE EXCEPTION 'RADAR: o link da portaria deve começar com http:// ou https://.'
+  IF v_link IS NOT NULL AND v_link !~* '^https?://[^[:space:]/?#][^[:space:]]*$' THEN
+    RAISE EXCEPTION 'RADAR: o link da portaria deve começar com http:// ou https:// e trazer o endereço.'
       USING ERRCODE = 'invalid_parameter_value';
   END IF;
   RETURN v_link;
@@ -750,13 +776,17 @@ BEGIN
 END;
 $$;
 
--- 5.2 retificar_portaria_dar(número, data, link, motivo): corrige o registro
--- da ÚLTIMA portaria publicada (a que está vigente). NÃO toca no apetite nem
+-- 5.2 retificar_portaria_dar(minuta, número, data, link, motivo): corrige o
+-- registro da ÚLTIMA portaria publicada (a que está vigente).
+-- O primeiro argumento é o número da minuta da portaria que a pessoa VIU na
+-- tela (`portaria_vigente_minuta` da visão). Se, nesse meio tempo, outra
+-- portaria foi publicada, a retificação é recusada em vez de alterar a errada
+-- (revisão do CodeRabbit na PR #24). NÃO toca no apetite nem
 -- reavalia riscos: só corrige número, data ou link, com motivo obrigatório.
 -- Cada retificação vira um evento `portaria_retificada` com o antes e o depois.
 -- Ex.: a data foi digitada 15/04 em vez de 14/04 → retificar com o motivo
 --      "A data foi digitada errada."; o apetite e a criticidade não mudam.
-CREATE FUNCTION public.retificar_portaria_dar(p_numero text, p_data date, p_link text, p_motivo text)
+CREATE FUNCTION public.retificar_portaria_dar(p_minuta integer, p_numero text, p_data date, p_link text, p_motivo text)
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -771,6 +801,8 @@ DECLARE
   v_cig      date;
   v_antes    jsonb;
   v_depois   jsonb;
+  v_prox     date;
+  v_prox_n   integer;
 BEGIN
   PERFORM public.fn_dar_exigir_cgov();
   PERFORM public.fn_dar_travar_rito();
@@ -795,6 +827,12 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'RADAR: não há portaria da DAR publicada para retificar.'
       USING ERRCODE = 'no_data_found';
+  END IF;
+  -- A portaria que a pessoa viu ainda é a vigente?
+  -- Ex.: a tela mostrava a da minuta nº 1; entrementes saiu a da nº 2 → recusa.
+  IF p_minuta IS DISTINCT FROM v_m.numero THEN
+    RAISE EXCEPTION 'RADAR: a portaria vigente mudou desde que você abriu a tela. Atualize a página e confira qual portaria retificar.'
+      USING ERRCODE = 'object_not_in_prerequisite_state';
   END IF;
 
   IF v_numero IS NULL THEN
@@ -823,6 +861,21 @@ BEGIN
       to_char(v_cig, 'DD/MM/YYYY')
       USING ERRCODE = 'invalid_parameter_value';
   END IF;
+  -- Nenhum passo de minuta POSTERIOR pode ficar antes da portaria corrigida
+  -- (o rito recusa isso ao encaminhar; a retificação não pode burlar).
+  -- Ex.: minuta nº 2 encaminhada ao CTGRIC em 12/04; retificar a portaria nº 1
+  --      para 15/04 deixaria o encaminhamento ANTES da portaria → recusado.
+  SELECT e.data_evento, m2.numero INTO v_prox, v_prox_n
+    FROM public.dar_rito_eventos AS e
+    JOIN public.dar_minutas AS m2 ON m2.id = e.minuta_id
+   WHERE m2.numero > v_m.numero
+   ORDER BY e.data_evento, e.id
+   LIMIT 1;
+  IF v_prox IS NOT NULL AND p_data > v_prox THEN
+    RAISE EXCEPTION 'RADAR: a data da portaria não pode ser posterior ao primeiro passo da minuta nº % (%).',
+      v_prox_n, to_char(v_prox, 'DD/MM/YYYY')
+      USING ERRCODE = 'invalid_parameter_value';
+  END IF;
   v_link := public.fn_dar_conferir_link(p_link);
 
   v_antes  := jsonb_build_object('numero', v_p.numero, 'data_publicacao', v_p.data_publicacao, 'link', v_p.link);
@@ -841,9 +894,9 @@ END;
 $$;
 
 REVOKE EXECUTE ON FUNCTION public.registrar_portaria_dar(text, date, text)       FROM public, anon;
-REVOKE EXECUTE ON FUNCTION public.retificar_portaria_dar(text, date, text, text) FROM public, anon;
+REVOKE EXECUTE ON FUNCTION public.retificar_portaria_dar(integer, text, date, text, text) FROM public, anon;
 GRANT  EXECUTE ON FUNCTION public.registrar_portaria_dar(text, date, text)       TO authenticated;
-GRANT  EXECUTE ON FUNCTION public.retificar_portaria_dar(text, date, text, text) TO authenticated;
+GRANT  EXECUTE ON FUNCTION public.retificar_portaria_dar(integer, text, date, text, text) TO authenticated;
 
 
 -- ============================================================================

@@ -18,7 +18,7 @@ begin;
 
 \ir ajudantes.psql
 
-select plan(136);
+select plan(144);
 
 -- ============================================================================
 -- 1. Tabelas, visão, RLS e o fim do UPDATE direto (Task 1)
@@ -100,6 +100,13 @@ select throws_ok($$delete from public.dar_rito_eventos$$, 'P0001', null,
                  'evento do rito é imutável, até para o dono (delete)');
 select throws_ok($$delete from public.dar_portarias$$, 'P0001', null,
                  'a portaria não pode ser apagada, nem pelo dono');
+select throws_ok($$truncate public.dar_rito_eventos$$, 'P0001', null,
+                 'o histórico do rito não pode ser esvaziado com TRUNCATE');
+select throws_ok($$truncate public.dar_minutas cascade$$, 'P0001', null,
+                 'as minutas (e, em cascata, o resto) não podem ser esvaziadas com TRUNCATE');
+select throws_ok($$insert into public.dar_rito_eventos (minuta_id, tipo, data_evento, resultado)
+                    values ((select id from public.dar_minutas limit 1), 'deliberacao_cig', current_date, null)$$,
+                 '23514', null, 'deliberação do CIG sem resultado é recusada, até para o dono (CHECK com NULL)');
 
 -- 1.6 O ajudante de teste grava o apetite como dono e mantém o autor (auth.uid()).
 select pg_temp.entrar_como('cgov@radar.test');
@@ -176,6 +183,12 @@ select lives_ok($$select public.salvar_minuta_dar('{"categorias": [{"categoria_i
 select is((select justificativa from public.dar_minuta_categorias where minuta_id = :'m1' and categoria_id = 4),
           (select justificativa_dar from public.categorias_risco where id = 4),
           'sem a chave "justificativa", a justificativa da categoria não é apagada');
+
+-- 2.3c Categoria com número fracionário não é arredondada para outra
+-- (revisão do Codex e do CodeRabbit na PR #24): 2.6 não vira a categoria 3.
+select throws_like($$select public.salvar_minuta_dar('{"categorias": [{"categoria_id": 2.6, "apetite_proposto": "baixo"}]}')$$,
+                   'RADAR: a categoria 2.6 não está no Quadro 2%',
+                   'categoria_id fracionário é recusado, não arredondado');
 
 -- 2.4 Valores inválidos.
 select throws_ok($$select public.salvar_minuta_dar('{"categorias": [{"categoria_id": 2, "apetite_proposto": "alto"}]}')$$,
@@ -284,7 +297,7 @@ select is((select status_critico || '/' || status_fluxo from public.riscos where
 select pg_temp.entrar_como('gestor.uc@radar.test');
 select throws_ok(format($$select public.registrar_portaria_dar('1/2026', %L, null)$$, :'d3'), '42501', null,
                  'gestor.uc não registra a portaria');
-select throws_ok(format($$select public.retificar_portaria_dar('1/2026', %L, null, 'x')$$, :'d3'), '42501', null,
+select throws_ok(format($$select public.retificar_portaria_dar(1, '1/2026', %L, null, 'x')$$, :'d3'), '42501', null,
                  'gestor.uc não retifica a portaria');
 
 -- 3.2 Valores recusados.
@@ -298,6 +311,8 @@ select throws_like(format($$select public.registrar_portaria_dar('1/2026', %L, n
                    'portaria com data anterior à deliberação do CIG é recusada');
 select throws_ok(format($$select public.registrar_portaria_dar('1/2026', %L, 'ftp://exemplo')$$, :'d3'), '22023', null,
                  'link que não começa com http:// ou https:// é recusado');
+select throws_ok(format($$select public.registrar_portaria_dar('1/2026', %L, 'https://')$$, :'d3'), '22023', null,
+                 'link "https://" sem endereço é recusado');
 select is((select apetite_declarado from public.categorias_risco where id = 2), 'moderado',
           'as tentativas recusadas não mudaram o apetite');
 
@@ -337,19 +352,23 @@ select is((select count(*)::int from public.historico_fluxo where risco_id = :'r
 select is((select count(*)::int from public.dar_portarias), 2, 'continua uma portaria por minuta publicada');
 
 -- 3.5 Retificação: corrige o registro, sem mexer no apetite nem na criticidade.
+-- O 1º argumento é o número da minuta da portaria que a pessoa viu na tela.
+select numero as n_m1 from public.dar_minutas where id = :'m1' \gset
 create temp table _depois_portaria as
   select r.id, r.is_critico, r.status_critico, r.status_fluxo from public.riscos r;
 create temp table _cat_depois as select id, apetite_declarado, justificativa_dar from public.categorias_risco;
-select throws_ok(format($$select public.retificar_portaria_dar('001/2026 (teste)', %L, null, '  ')$$, :'d4'), '22023',
+select throws_ok(format($$select public.retificar_portaria_dar(%s, '001/2026 (teste)', %L, null, '  ')$$, :'n_m1', :'d4'), '22023',
                  'RADAR: informe o motivo da retificação.', 'retificar sem motivo é recusado');
-select throws_ok(format($$select public.retificar_portaria_dar('001/2026 (teste)', %L, null, 'x')$$, :'amanha'), '22023', null,
+select throws_ok(format($$select public.retificar_portaria_dar(%s, '001/2026 (teste)', %L, null, 'x')$$, :'n_m1', :'amanha'), '22023', null,
                  'retificar com data futura é recusado');
-select throws_like(format($$select public.retificar_portaria_dar('001/2026 (teste)', %L, null, 'x')$$, :'d10'),
+select throws_like(format($$select public.retificar_portaria_dar(%s, '001/2026 (teste)', %L, null, 'x')$$, :'n_m1', :'d10'),
                    'RADAR: a data da portaria não pode ser anterior à deliberação do CIG%',
                    'retificar com data anterior à deliberação do CIG é recusado');
-select throws_ok(format($$select public.retificar_portaria_dar('001/2026 (teste)', %L, 'https://exemplo.invalid/portaria', 'x')$$, :'d3'), '22023',
+select throws_ok(format($$select public.retificar_portaria_dar(%s, '001/2026 (teste)', %L, 'https://exemplo.invalid/portaria', 'x')$$, :'n_m1', :'d3'), '22023',
                  'RADAR: a retificação não muda nada: confira o número, a data e o link.', 'retificar sem mudar nada é recusado');
-select lives_ok(format($$select public.retificar_portaria_dar('001/2026 (teste)', %L, 'https://exemplo.invalid/portaria', 'A data foi digitada errada.')$$, :'d4'),
+select throws_ok(format($$select public.retificar_portaria_dar(1, '001/2026 (teste)', %L, 'https://exemplo.invalid/portaria', 'x')$$, :'d4'), '55000', null,
+                 'retificar com o número de outra minuta (a tela estava desatualizada) é recusado');
+select lives_ok(format($$select public.retificar_portaria_dar(%s, '001/2026 (teste)', %L, 'https://exemplo.invalid/portaria', 'A data foi digitada errada.')$$, :'n_m1', :'d4'),
                 'CGOV retifica a data da portaria');
 select is((select data_publicacao from public.dar_portarias where minuta_id = :'m1'), :'d4'::date,
           'a portaria fica com a data corrigida');
@@ -381,6 +400,14 @@ select isnt(public.salvar_minuta_dar('{"categorias": []}'), :'m1'::uuid,
 select throws_like(format($$select public.encaminhar_minuta_dar_ctgric(%L)$$, :'d5'),
                    'RADAR: a data do encaminhamento ao CTGRIC não pode ser anterior à portaria vigente%',
                    'minuta nova: encaminhar antes da portaria vigente é recusado');
+-- Retificar a portaria vigente para depois de um passo já dado pela minuta
+-- nova deixaria o encaminhamento ANTES da portaria (revisão da PR #24).
+-- A portaria está em :'d4'; a minuta nova é encaminhada em :'d4' (vale: não é anterior).
+select lives_ok(format($$select public.encaminhar_minuta_dar_ctgric(%L)$$, :'d4'),
+                'minuta nova: encaminhar na mesma data da portaria vigente vale');
+select throws_like(format($$select public.retificar_portaria_dar(%s, '001/2026 (teste)', %L, 'https://exemplo.invalid/portaria', 'Teste da ordem.')$$, :'n_m1', :'d3'),
+                   'RADAR: a data da portaria não pode ser posterior ao primeiro passo da minuta nº%',
+                   'retificar a portaria para depois do passo da minuta nova é recusado');
 select pg_temp.sair();
 
 -- ============================================================================

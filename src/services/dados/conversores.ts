@@ -827,6 +827,7 @@ export function situacaoDarDoBanco(l: LinhaBanco, categorias: LinhaBanco[], even
     portariaLink: textoOpcional(l.portaria_link),
     diaPrazo: numeroOpcional(l.dia_prazo),
     dentroPrazo: l.dentro_prazo === null || l.dentro_prazo === undefined ? undefined : booleano(l.dentro_prazo),
+    portariaVigenteMinuta: numeroOpcional(l.portaria_vigente_minuta),
     portariaVigenteNumero: textoOpcional(l.portaria_vigente_numero),
     portariaVigenteData: textoOpcional(l.portaria_vigente_data),
     portariaVigenteLink: textoOpcional(l.portaria_vigente_link),

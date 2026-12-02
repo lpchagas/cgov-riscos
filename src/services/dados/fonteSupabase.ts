@@ -580,6 +580,7 @@ export function criarFonteSupabase(cliente: SupabaseClient): FonteDados {
     async retificarPortariaDar(p) {
       conferir(
         await cliente.rpc('retificar_portaria_dar', {
+          p_minuta: p.minutaNumero,
           p_numero: p.numero,
           p_data: p.data,
           p_link: p.link ?? null,

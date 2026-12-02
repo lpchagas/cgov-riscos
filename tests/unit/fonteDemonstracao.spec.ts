@@ -1219,7 +1219,7 @@ describe('fonte de demonstração — rito da DAR (LAC-08)', () => {
     expect(antes!.message).toMatch(/^A data da portaria não pode ser anterior à do passo anterior/);
     expect(antes!.tipo).toBe('validacao');
     expect((await erroDe(f.registrarPortariaDar({ numero: '1/2026', data: hoje, link: 'ftp://x' })))!.message).toBe(
-      'O link da portaria deve começar com http:// ou https://.',
+      'O link da portaria deve começar com http:// ou https:// e trazer o endereço.',
     );
 
     const r003Antes = (await f.carregarCarteira()).riscos.find((r) => r.codigoRadar === 'RADAR-2026-003')!;
@@ -1248,14 +1248,18 @@ describe('fonte de demonstração — rito da DAR (LAC-08)', () => {
     const f = comoPapel('cgov', 'aprovada_cig');
     await f.registrarPortariaDar({ numero: '1/2026', data: hoje });
     const fotografia = (await f.carregarCarteira()).riscos.map((r) => [r.id, r.statusCritico, r.statusFluxo]);
-    expect((await erroDe(f.retificarPortariaDar({ numero: '1/2026', data: hoje, motivo: ' ' })))!.message).toBe(
+    const min = (await f.lerSituacaoDar())!.portariaVigenteMinuta!;
+    expect((await erroDe(f.retificarPortariaDar({ minutaNumero: min + 1, numero: '1/2026', data: hoje, motivo: 'x' })))!.message).toBe(
+      'A portaria vigente mudou desde que você abriu a tela. Atualize a página e confira qual portaria retificar.',
+    );
+    expect((await erroDe(f.retificarPortariaDar({ minutaNumero: min, numero: '1/2026', data: hoje, motivo: ' ' })))!.message).toBe(
       'Informe o motivo da retificação.',
     );
-    expect((await erroDe(f.retificarPortariaDar({ numero: '1/2026', data: hoje, motivo: 'x' })))!.message).toBe(
+    expect((await erroDe(f.retificarPortariaDar({ minutaNumero: min, numero: '1/2026', data: hoje, motivo: 'x' })))!.message).toBe(
       'A retificação não muda nada: confira o número, a data e o link.',
     );
     const ontem = diasAtras(1);
-    await f.retificarPortariaDar({ numero: '1/2026', data: ontem, motivo: 'A data foi digitada errada.' });
+    await f.retificarPortariaDar({ minutaNumero: min, numero: '1/2026', data: ontem, motivo: 'A data foi digitada errada.' });
     const s = (await f.lerSituacaoDar())!;
     expect(s.portariaData).toBe(ontem);
     const ev = s.eventos.find((e) => e.tipo === 'portaria_retificada')!;

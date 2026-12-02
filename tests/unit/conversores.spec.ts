@@ -662,7 +662,7 @@ describe('situacaoDarDoBanco (LAC-08)', () => {
         data_encaminhada_cig: null, data_deliberacao_cig: null, resultado_cig: null,
         portaria_numero: null, portaria_data: null, portaria_link: null,
         dia_prazo: 12, dentro_prazo: false,
-        portaria_vigente_numero: '000/2025 (exemplo)', portaria_vigente_data: '2025-04-15', portaria_vigente_link: null,
+        portaria_vigente_minuta: 1, portaria_vigente_numero: '000/2025 (exemplo)', portaria_vigente_data: '2025-04-15', portaria_vigente_link: null,
       },
       [
         { minuta_id: 'm2', categoria_id: 2, apetite_proposto: 'baixo', justificativa: 'Proposta.' },
@@ -678,7 +678,7 @@ describe('situacaoDarDoBanco (LAC-08)', () => {
     expect(s).toMatchObject({
       minutaId: 'm2', minutaNumero: 2, etapa: 'ressalvas', resultadoCtgric: 'com_ressalvas',
       dataManifestacaoCtgric: '2026-11-10', diaPrazo: 12, dentroPrazo: false,
-      portariaVigenteNumero: '000/2025 (exemplo)', portariaVigenteData: '2025-04-15',
+      portariaVigenteMinuta: 1, portariaVigenteNumero: '000/2025 (exemplo)', portariaVigenteData: '2025-04-15',
     });
     expect(s.dataEncaminhadaCig).toBeUndefined();
     expect(s.portariaNumero).toBeUndefined();

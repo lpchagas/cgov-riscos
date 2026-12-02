@@ -96,7 +96,7 @@ export const useDarStore = defineStore('dar', () => {
   }
 
   /** Corrige a última portaria, com motivo. O apetite e a criticidade não mudam. */
-  function retificarPortaria(p: NovaPortariaDar & { motivo: string }): Promise<void> {
+  function retificarPortaria(p: NovaPortariaDar & { motivo: string; minutaNumero: number }): Promise<void> {
     return gravar(() => fonte().retificarPortariaDar(p));
   }
 
