@@ -260,3 +260,11 @@ no banco local. Desenho em `docs/superpowers/specs/2026-11-23-alerta-kri-comunic
   duas migrações foram aplicadas na nuvem do piloto em 2026-11-25, uma por vez, com autorização. **Falta:** publicar o front (Task 7 da D1, **[AUTORIZAÇÃO]**).
 
 - **2026-11-25 (fechamento):** PR #21 (Fase 3) e PR #22 (Fase 4) mescladas na `main`; migrações `20261123002` e `20261123003` aplicadas na nuvem do piloto, uma por vez, e conferidas.
+
+## Rito da DAR — LAC-08 (2026-11-27 a 2026-12-02)
+
+- **Desenho e plano:** `docs/superpowers/specs/2026-11-27-lac08-rito-dar-design.md` e `docs/superpowers/plans/2026-11-27-lac08-rito-dar-plan.md`; telas P-01 (aprovada em 2026-11-23) e P-10 (aprovada em 2026-11-27).
+- **Fase 1 e Fase 2 (banco, dados e `/dar`):** PR #24, mesclada em 2026-11-27, depois da triagem do CodeRabbit e do Codex (7 pontos corrigidos, 1 improcedente).
+- **Fase 3 (`/plano/publicacao`):** PR #25, mesclada em 2026-12-02, depois da triagem do CodeRabbit e do Copilot (6 comentários, todos corrigidos).
+- **Fase 4 (documentação, 2026-12-02):** RF, RN, casos de uso, lacuna, fluxos, DER, dicionário, normalização, mapa de telas, matriz de acesso, [[0022-apetite-so-muda-pela-portaria-da-dar|ADR-0022]], quadro e as páginas 📌 Original do Figma.
+- **Pendente:** aplicar a migração `20261127001` no piloto e republicar o front juntos, com autorização a cada passo; telas do CTGRIC e do CIG (P-05).
