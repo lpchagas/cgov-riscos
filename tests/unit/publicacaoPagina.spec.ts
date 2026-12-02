@@ -248,6 +248,72 @@ describe('Página Publicação da DAR e do Plano — P-10', () => {
     w.unmount();
   });
 
+  it('a prévia conta só os riscos APROVADOS (o registro só reavalia esses)', async () => {
+    const w = await montar('cgov', 'aprovada_cig');
+    expect(w.text()).toMatch(/1 risco passa a ser Crítico/);
+    // O RADAR-2026-003 deixa de ser aprovado (volta a rascunho): não entra mais na conta.
+    useRiscosStore().riscos.find((r) => r.codigoRadar === 'RADAR-2026-003')!.statusFluxo = 'rascunho';
+    await flushPromises();
+    expect(w.text()).not.toMatch(/passa a ser Crítico/);
+    expect(w.text()).toContain('Nenhum risco aprovado nas categorias que mudam.');
+    w.unmount();
+  });
+
+  it('a retificação guarda a minuta que a pessoa viu: se a vigente mudar, o banco recusa', async () => {
+    const w = await montar('cgov', 'aprovada_cig');
+    await preencherPortaria(w, '12/2026 (teste)');
+    await botao(w, 'Registrar portaria')!.trigger('click');
+    await flushPromises();
+    botaoDoDialogo('Confirmar registro').click();
+    await flushPromises();
+    await botao(w, 'Retificar')!.trigger('click');
+    await flushPromises();
+    // Enquanto o diálogo está aberto, a store passa a trazer OUTRA portaria vigente (nº de minuta maior).
+    const dar = useDarStore();
+    dar.situacao = { ...dar.situacao!, portariaVigenteMinuta: dar.situacao!.portariaVigenteMinuta! + 1 };
+    await flushPromises();
+    const d = dialogo()!;
+    const motivo = d.querySelector(`#${[...d.querySelectorAll('label')].find((l) => l.textContent?.includes('Motivo'))!.getAttribute('for')}`) as HTMLTextAreaElement;
+    motivo.value = 'Teste.';
+    motivo.dispatchEvent(new Event('input'));
+    const numero = d.querySelector(`#${[...d.querySelectorAll('label')].find((l) => l.textContent?.includes('Nº da portaria'))!.getAttribute('for')}`) as HTMLInputElement;
+    numero.value = '12/2026-B';
+    numero.dispatchEvent(new Event('input'));
+    botaoDoDialogo('Salvar retificação').click();
+    await flushPromises();
+    // Foi enviada a minuta ORIGINAL (a que ele viu), não a nova; a demonstração aceita e grava nela.
+    expect(dar.situacao!.portariaNumero).toBe('12/2026-B');
+    w.unmount();
+  });
+
+  it('com erro na leitura do rito, oferece "Tentar de novo"', async () => {
+    const w = await montar('cgov', 'aprovada_cig');
+    const dar = useDarStore();
+    dar.situacao = null;
+    dar.erro = new ErroRadar('Falha de teste.', 'rede');
+    await flushPromises();
+    await botao(w, 'Tentar de novo')!.trigger('click');
+    await flushPromises();
+    expect(dar.erro).toBeNull();
+    expect(dar.situacao!.etapa).toBe('aprovada_cig');
+    w.unmount();
+  });
+
+  it('o histórico da portaria continua à vista com uma minuta nova em andamento', async () => {
+    const w = await montar('cgov', 'aprovada_cig');
+    await preencherPortaria(w, '12/2026 (teste)');
+    await botao(w, 'Registrar portaria')!.trigger('click');
+    await flushPromises();
+    botaoDoDialogo('Confirmar registro').click();
+    await flushPromises();
+    await useDarStore().salvarMinuta([{ categoriaId: 4, apetiteProposto: 'moderado' }]); // abre a minuta nova
+    await flushPromises();
+    expect(useDarStore().situacao!.etapa).toBe('minuta');
+    expect(w.find('[aria-label="Histórico da portaria"]').text()).toContain('Registro da portaria');
+    expect(botao(w, 'Retificar')).toBeDefined();
+    w.unmount();
+  });
+
   it('blocos 2 e 3 (Plano de Gestão de Riscos): travados, dependem da tela P-04', async () => {
     const w = await montar('cgov', 'aprovada_cig');
     expect(w.text()).toContain('Ato que aprova o Plano de Gestão de Riscos');

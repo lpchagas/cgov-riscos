@@ -474,6 +474,10 @@ describe('fonte Supabase — gravações e fluxo (Supabase local)', () => {
     const situacao = (await cgov.lerSituacaoDar())!;
     expect(situacao.portariaVigenteNumero).toBe('T-integração (teste, retificada)');
     expect(situacao.eventos.at(-1)?.tipo).toBe('portaria_retificada');
+    // O histórico de TODAS as portarias (P-10) traz registros e retificações, do mais antigo ao mais novo.
+    const historico = await cgov.lerHistoricoPortariaDar();
+    expect(historico.at(-1)?.tipo).toBe('portaria_retificada');
+    expect(historico.every((e) => e.tipo === 'portaria_registrada' || e.tipo === 'portaria_retificada')).toBe(true);
     const aposRetificar = (await gestor.relerRisco(id))!;
     expect(aposRetificar.isCritico).toBe(true);
     expect(aposRetificar.statusFluxo).toBe('em_homologacao_dir');

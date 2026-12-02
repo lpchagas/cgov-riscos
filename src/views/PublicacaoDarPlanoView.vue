@@ -104,6 +104,7 @@ interface CategoriaQueMuda {
   proposto: keyof typeof ROTULOS_APETITE;
   impacto: ImpactoDar;
 }
+const riscosAprovados = computed(() => riscosStore.riscos.filter((r) => r.statusFluxo === 'aprovado'));
 const categoriasQueMudam = computed<CategoriaQueMuda[]>(() => {
   if (!prontaParaRegistrar.value) return [];
   const propostas = situacao.value?.categorias ?? [];
@@ -115,7 +116,9 @@ const categoriasQueMudam = computed<CategoriaQueMuda[]>(() => {
       nome: c.nome,
       vigente: c.apetiteDeclarado,
       proposto: p.apetiteProposto,
-      impacto: simularImpactoDar(riscosStore.riscos, c.id, p.apetiteProposto),
+      // O registro da portaria só reavalia os riscos APROVADOS (gatilho do banco): a prévia
+      // olha só eles, senão contaria rascunhos e riscos ainda em validação.
+      impacto: simularImpactoDar(riscosAprovados.value, c.id, p.apetiteProposto),
     }];
   });
 });
@@ -126,6 +129,12 @@ const impactoTotal = computed<ImpactoDar>(() => ({
   deixamDeSerCriticos: categoriasQueMudam.value.flatMap((c) => c.impacto.deixamDeSerCriticos),
   outrasMudancas: categoriasQueMudam.value.flatMap((c) => c.impacto.outrasMudancas),
 }));
+/** Frase do efeito. Sem risco aprovado nas categorias que mudam, diz isso (em vez de "categoria sem riscos"). */
+const resumoEfeito = computed(() =>
+  categoriasQueMudam.value.length && impactoTotal.value.total === 0
+    ? 'Nenhum risco aprovado nas categorias que mudam.'
+    : resumirImpactoDar(impactoTotal.value),
+);
 const haRiscosAfetados = computed(
   () => impactoTotal.value.passamACriticos.length + impactoTotal.value.deixamDeSerCriticos.length > 0,
 );
@@ -184,30 +193,38 @@ async function confirmarRegistro(): Promise<void> {
 // RETIFICAR (só a CGOV, com motivo)
 // ---------------------------------------------------------------------------
 const retificacao = ref<{
+  /** Número da minuta da portaria que a pessoa viu ao abrir o diálogo (a identidade do alvo). */
+  minuta: number;
+  /** Deliberação do CIG da portaria aberta (só se a tela mostrava a minuta publicada). */
+  minimoCig?: string;
   numero: string; data: string; link: string; motivo: string;
   erros: { numero?: string; data?: string; link?: string; motivo?: string }; erroServidor: string;
 } | null>(null);
 
 function abrirRetificacao(): void {
   const p = portariaVigente.value;
-  if (!p) return;
-  retificacao.value = { numero: p.numero, data: p.data, link: p.link ?? '', motivo: '', erros: {}, erroServidor: '' };
+  if (!p || p.minuta === undefined) return;
+  // Guarda a identidade AGORA: se a leitura em andamento trouxer outra portaria vigente,
+  // a confirmação ainda manda a minuta que a pessoa viu, e o banco recusa a desatualizada.
+  retificacao.value = {
+    minuta: p.minuta,
+    minimoCig: publicada.value ? situacao.value?.dataDeliberacaoCig : undefined,
+    numero: p.numero, data: p.data, link: p.link ?? '', motivo: '', erros: {}, erroServidor: '' };
 }
 
 async function confirmarRetificacao(): Promise<void> {
   const r = retificacao.value;
-  const p = portariaVigente.value;
-  if (!r || !p || p.minuta === undefined || darStore.gravando) return;
-  // A deliberação do CIG da tela é a da portaria vigente só quando não há minuta nova em andamento
-  // (senão o banco confere e a frase dele aparece no diálogo).
-  const e: typeof r.erros = validarCampos(r.numero, r.data, r.link, publicada.value ? situacao.value?.dataDeliberacaoCig : undefined);
+  if (!r || darStore.gravando) return;
+  // O mínimo do CIG só existe quando a tela mostrava a minuta publicada; com minuta nova em
+  // andamento, o banco confere e a frase dele aparece no diálogo.
+  const e: typeof r.erros = validarCampos(r.numero, r.data, r.link, r.minimoCig);
   if (!r.motivo.trim()) e.motivo = 'Informe o motivo da retificação.';
   r.erros = e;
   r.erroServidor = '';
   if (Object.keys(e).length) return;
   try {
     await darStore.retificarPortaria({
-      minutaNumero: p.minuta,
+      minutaNumero: r.minuta,
       numero: r.numero.trim(),
       data: r.data,
       link: r.link.trim() || undefined,
@@ -224,11 +241,7 @@ async function confirmarRetificacao(): Promise<void> {
 // ---------------------------------------------------------------------------
 // HISTÓRICO (registro e retificações; o histórico do rito é imutável)
 // ---------------------------------------------------------------------------
-const historico = computed(() =>
-  publicada.value
-    ? (situacao.value?.eventos ?? []).filter((e) => e.tipo === 'portaria_registrada' || e.tipo === 'portaria_retificada')
-    : [],
-);
+const historico = computed(() => darStore.historicoPortaria);
 function textoEvento(e: EventoRitoDar): string {
   if (e.tipo === 'portaria_registrada') return 'Registro da portaria';
   // Mostra a portaria INTEIRA antes e depois, para reconstruir o valor original.
@@ -247,6 +260,9 @@ function textoEvento(e: EventoRitoDar): string {
     <EstadoCarregamento :estado="estadoBloco" :erro="riscosStore.erro" formato="tabela" @tentar-de-novo="riscosStore.tentarDeNovo()">
       <BrMessage v-if="darStore.erro" state="danger" titulo="Não foi possível ler o rito da DAR">
         {{ darStore.erro.message }}
+        <BrButton variant="secondary" icon="fa-solid fa-rotate" :disabled="darStore.carregando" @click="darStore.carregar()">
+          Tentar de novo
+        </BrButton>
       </BrMessage>
 
       <p v-if="!authStore.isCgov" class="aviso-perfil" role="note">
@@ -295,7 +311,7 @@ function textoEvento(e: EventoRitoDar): string {
           <p v-else class="texto-apoio">A minuta não muda o apetite de nenhuma categoria.</p>
 
           <p class="efeito">
-            <strong>Efeito ao publicar:</strong> {{ resumirImpactoDar(impactoTotal) }}
+            <strong>Efeito ao publicar:</strong> {{ resumoEfeito }}
             <BrButton v-if="haRiscosAfetados" variant="secondary" @click="verRiscos = true">Ver os riscos</BrButton>
           </p>
 
@@ -345,9 +361,6 @@ function textoEvento(e: EventoRitoDar): string {
             </li>
           </ol>
         </template>
-        <p v-else-if="portariaVigente && !publicada" class="texto-apoio">
-          O histórico desta portaria volta a aparecer quando a minuta em andamento for publicada ou encerrada.
-        </p>
       </section>
 
       <!-- ================================================================== -->

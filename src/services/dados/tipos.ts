@@ -326,6 +326,12 @@ export interface FonteDados {
   // Rito da DAR (LAC-08). Só a CGOV grava; todos com perfil leem.
   /** A situação do rito, com as categorias da minuta e os eventos. `null` = não há minuta nenhuma. */
   lerSituacaoDar(): Promise<SituacaoDar | null>;
+  /**
+   * O histórico de TODAS as portarias (registros e retificações, de todas as minutas), do
+   * mais antigo ao mais novo. A P-10 o mostra mesmo quando já há uma minuta nova em andamento
+   * (a `situacao` só traz os eventos de uma minuta).
+   */
+  lerHistoricoPortariaDar(): Promise<EventoRitoDar[]>;
   /** Cria a minuta (se não houver) ou atualiza a que está em andamento (etapas 'minuta' e 'ressalvas'). */
   salvarMinutaDar(categorias: CategoriaMinutaDar[]): Promise<void>;
   /** 'minuta' → 'no_ctgric'. `data` = 'aaaa-mm-dd', não futura. */
