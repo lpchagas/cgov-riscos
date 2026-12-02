@@ -25,6 +25,7 @@ import { useDarStore } from '../../src/stores/darStore';
 import { criarFonteDemonstracao } from '../../src/services/dados/fonteDemonstracao';
 import type { EtapaDar } from '../../src/services/dados/tipos';
 import type { PapelGovernanca } from '../../src/types/radar.types';
+import { ErroRadar } from '../../src/services/dados/errosBanco';
 import { hojeEmBrasilia } from '../../src/utils/diasUteis';
 import PublicacaoDarPlanoView from '../../src/views/PublicacaoDarPlanoView.vue';
 
@@ -195,6 +196,55 @@ describe('Página Publicação da DAR e do Plano — P-10', () => {
     expect(historico.text()).toContain('Retificação');
     expect(historico.text()).toContain('Número digitado errado.');
     expect(historico.text()).toContain('CGOV');
+    w.unmount();
+  });
+
+  it('sem a situação do rito (carregando ou com erro): não afirma "Aguardando o CIG"', async () => {
+    const w = await montar('cgov', 'aprovada_cig');
+    const dar = useDarStore();
+    dar.situacao = null;
+    dar.carregando = true;
+    await flushPromises();
+    expect(w.text()).not.toContain('Aguardando o CIG');
+    expect(w.text()).toContain('Lendo a situação do rito');
+    dar.carregando = false;
+    dar.erro = new ErroRadar('Falha de teste.', 'rede');
+    await flushPromises();
+    expect(w.text()).not.toContain('Aguardando o CIG');
+    expect(w.text()).not.toContain('A portaria só pode ser registrada depois que o CIG aprovar');
+    w.unmount();
+  });
+
+  it('minuta nova aprovada pelo CIG: a portaria vigente e o "Retificar" continuam disponíveis', async () => {
+    const w = await montar('cgov', 'aprovada_cig');
+    expect(w.text()).toContain('Pronta para registrar');
+    expect(w.text()).toContain('Portaria vigente');
+    expect(w.text()).toContain('000/2025 (exemplo)');
+    expect(botao(w, 'Retificar')).toBeDefined();
+    w.unmount();
+  });
+
+  it('o histórico da retificação mostra a portaria inteira, antes e depois', async () => {
+    const w = await montar('cgov', 'aprovada_cig');
+    await preencherPortaria(w, '12/2026 (teste)');
+    await botao(w, 'Registrar portaria')!.trigger('click');
+    await flushPromises();
+    botaoDoDialogo('Confirmar registro').click();
+    await flushPromises();
+    await botao(w, 'Retificar')!.trigger('click');
+    await flushPromises();
+    const d = dialogo()!;
+    const numero = d.querySelector(`#${[...d.querySelectorAll('label')].find((l) => l.textContent?.includes('Nº da portaria'))!.getAttribute('for')}`) as HTMLInputElement;
+    numero.value = '12/2026-A';
+    numero.dispatchEvent(new Event('input'));
+    const motivo = d.querySelector(`#${[...d.querySelectorAll('label')].find((l) => l.textContent?.includes('Motivo'))!.getAttribute('for')}`) as HTMLTextAreaElement;
+    motivo.value = 'Só o número.';
+    motivo.dispatchEvent(new Event('input'));
+    botaoDoDialogo('Salvar retificação').click();
+    await flushPromises();
+    const texto = w.find('[aria-label="Histórico da portaria"]').text();
+    expect(texto).toContain('nº 12/2026 (teste), de');
+    expect(texto).toContain('nº 12/2026-A, de');
     w.unmount();
   });
 

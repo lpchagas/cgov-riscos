@@ -81,7 +81,14 @@ const portariaVigente = computed(() => {
     : null;
 });
 
+/**
+ * Enquanto a situação não chegou (carregando) ou a leitura falhou, a tela NÃO afirma
+ * nada sobre o CIG: sem chip e sem o texto de espera. O erro aparece no alerta do topo.
+ */
+const situacaoConhecida = computed(() => !darStore.carregando && !darStore.erro);
+
 const chipSituacao = computed(() => {
+  if (!situacaoConhecida.value) return null;
   if (prontaParaRegistrar.value) return { tom: 'aviso' as const, icone: 'fa-solid fa-hourglass-half', texto: 'Pronta para registrar' };
   if (publicada.value) return { tom: 'sucesso' as const, icone: 'fa-solid fa-circle-check', texto: 'Publicada' };
   return { tom: 'neutro' as const, icone: 'fa-regular fa-clock', texto: 'Aguardando o CIG' };
@@ -191,7 +198,9 @@ async function confirmarRetificacao(): Promise<void> {
   const r = retificacao.value;
   const p = portariaVigente.value;
   if (!r || !p || p.minuta === undefined || darStore.gravando) return;
-  const e: typeof r.erros = validarCampos(r.numero, r.data, r.link);
+  // A deliberação do CIG da tela é a da portaria vigente só quando não há minuta nova em andamento
+  // (senão o banco confere e a frase dele aparece no diálogo).
+  const e: typeof r.erros = validarCampos(r.numero, r.data, r.link, publicada.value ? situacao.value?.dataDeliberacaoCig : undefined);
   if (!r.motivo.trim()) e.motivo = 'Informe o motivo da retificação.';
   r.erros = e;
   r.erroServidor = '';
@@ -222,13 +231,10 @@ const historico = computed(() =>
 );
 function textoEvento(e: EventoRitoDar): string {
   if (e.tipo === 'portaria_registrada') return 'Registro da portaria';
-  const a = e.antes;
-  const d = e.depois;
-  const mudou: string[] = [];
-  if (a && d && a.numero !== d.numero) mudou.push(`número ${a.numero} → ${d.numero}`);
-  if (a && d && a.dataPublicacao !== d.dataPublicacao) mudou.push(`data ${dataBr(a.dataPublicacao)} → ${dataBr(d.dataPublicacao)}`);
-  if (a && d && (a.link ?? '') !== (d.link ?? '')) mudou.push('link');
-  return `Retificação${mudou.length ? ` (${mudou.join('; ')})` : ''}`;
+  // Mostra a portaria INTEIRA antes e depois, para reconstruir o valor original.
+  // Ex.: "Retificação: nº 12/2026, de 27/11/2026 → nº 12/2026-A, de 27/11/2026"
+  const dados = (p?: EventoRitoDar['antes']) => (p ? `nº ${p.numero}, de ${dataBr(p.dataPublicacao)}${p.link ? ` (${p.link})` : ''}` : '');
+  return `Retificação: ${dados(e.antes)} → ${dados(e.depois)}`;
 }
 </script>
 
@@ -254,11 +260,13 @@ function textoEvento(e: EventoRitoDar): string {
       <section class="cartao" aria-labelledby="titulo-portaria-dar">
         <div class="cartao__cabecalho">
           <h2 id="titulo-portaria-dar" class="cartao__titulo">1. Portaria da DAR</h2>
-          <Chip :tom="chipSituacao.tom" :icone="chipSituacao.icone">{{ chipSituacao.texto }}</Chip>
+          <Chip v-if="chipSituacao" :tom="chipSituacao.tom" :icone="chipSituacao.icone">{{ chipSituacao.texto }}</Chip>
         </div>
 
+        <p v-if="darStore.carregando && !situacao" class="texto-apoio" role="status">Lendo a situação do rito…</p>
+
         <!-- Aguardando o CIG -->
-        <template v-if="!prontaParaRegistrar && !publicada">
+        <template v-if="situacaoConhecida && !prontaParaRegistrar && !publicada">
           <p class="texto-apoio">
             A portaria só pode ser registrada depois que o CIG aprovar a minuta da DAR.
             <RouterLink to="/dar" class="link-acao">
@@ -309,7 +317,7 @@ function textoEvento(e: EventoRitoDar): string {
         </template>
 
         <!-- Portaria vigente (Publicada, ou uma minuta nova em andamento) -->
-        <template v-if="portariaVigente && !prontaParaRegistrar">
+        <template v-if="portariaVigente">
           <p class="portaria">
             <i class="fa-solid fa-scroll" aria-hidden="true"></i>
             Portaria vigente:
