@@ -28,8 +28,9 @@ a homologação): o apetite valia sem CTGRIC, sem CIG e sem portaria, e nada fic
    reavaliação de hoje (`trg_categorias_dar_reavalia_aprovados`, ADR-0012) faz o resto. O cálculo dos Quadros 6, 7
    e 8, `calculadoraRiscoRadar.ts` e o gatilho **não mudam**.
 2. **O `UPDATE` direto foi fechado.** A migração `20261127001_lac08_rito_dar.sql` faz
-   `REVOKE UPDATE ON public.categorias_risco` para `anon` e `authenticated`: gestor e CGOV, pela API, recebem `42501`
-   (`130` §1.4). Só as RPCs, que rodam como dono (`SECURITY DEFINER`), gravam.
+   `REVOKE INSERT, UPDATE, DELETE ON public.categorias_risco` para `anon` e `authenticated` e remove as três políticas
+   de RLS que deixavam a CGOV criar, alterar e apagar categorias (`INSERT` e `DELETE` também saem, para não virarem
+   atalho em volta da portaria): gestor e CGOV, pela API, recebem `42501` (`130` §1.4). Só as RPCs, que rodam como dono (`SECURITY DEFINER`), gravam.
 3. **O rito mora no banco**, em 4 tabelas, 1 visão e 7 RPCs só da CGOV: `dar_minutas` (uma rodada; só uma fora de
    `publicada` por vez), `dar_minuta_categorias` (o apetite **proposto**, separado do vigente), `dar_rito_eventos`
    (histórico imutável) e `dar_portarias`; a visão `dar_situacao` (com a portaria vigente); as RPCs `salvar_minuta_dar`,
