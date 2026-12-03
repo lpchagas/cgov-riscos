@@ -133,3 +133,7 @@ mapa de telas e matriz de acesso quando for implementado.
 Página ✏️ Trabalho — Rito da DAR (CTGRIC e CIG), seção `146:3224`: quatro quadros de computador (aguardando o CTGRIC `144:2584`, com ressalvas `146:768`, aguardando o CIG `146:1223`, CIG reprovou `146:1713`), quatro diálogos de confirmação (`146:2286`, `146:2307`, `146:2324`, `146:2341`) e dois de celular (`146:2433` e `146:2798`), mais a nota para a apresentação. O aviso de reprovação na aba Proposta e rito está na página ✏️ Trabalho — Apetite (DAR), quadro `146:5138`.
 
 Chamadas feitas no desenho, para a CGOV conferir: a etapa 5 do rito ficou como na P-01; o histórico é uma tabela só de leitura com 4 colunas; a tabela do histórico foi montada com quadros (não com o componente DataTable); o estado "travado" usa opacidade 50%; nos diálogos, o botão da reprovação do CIG usa a variante de alerta. Nenhum componente da biblioteca foi criado ou alterado, então não há passo no Figma (publicar a biblioteca nem Code Connect).
+
+## 8. Implementado (2026-12-02)
+
+A CGOV aprovou o desenho. A 📌 Original ganhou a cópia fiel (`147:390` e `147:3095`) e o código foi feito pelo plano `docs/superpowers/plans/2026-12-02-p05-rito-dar-plan.md`: página `/plano/rito` (`RitoDarView.vue`), aviso de reprovação na aba Proposta e rito (`AvisoReprovacaoCig.vue`), métodos novos na fonte de dados e na store, sem migração. O histórico mostra só os eventos da minuta atual (chamada do Claude); o das minutas anteriores fica para depois.
