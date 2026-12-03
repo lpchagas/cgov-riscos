@@ -27,7 +27,14 @@
  */
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
-import type { CategoriaMinutaDar, EventoRitoDar, NovaPortariaDar, SituacaoDar } from '../services/dados/tipos';
+import type {
+  CategoriaMinutaDar,
+  EventoRitoDar,
+  NovaPortariaDar,
+  ResultadoCigDar,
+  ResultadoCtgricDar,
+  SituacaoDar,
+} from '../services/dados/tipos';
 import { ErroRadar, traduzirErroBanco } from '../services/dados/errosBanco';
 import { useRiscosStore } from './riscosStore';
 
@@ -99,6 +106,24 @@ export const useDarStore = defineStore('dar', () => {
     return gravar(() => fonte().encaminharMinutaDarCtgric(data));
   }
 
+  /**
+   * P-05: registra a manifestação do CTGRIC. Favorável ou desfavorável → "no CIG"; com ressalvas →
+   * "ressalvas". Não relê os riscos: o apetite vigente só muda com a portaria.
+   */
+  function registrarManifestacaoCtgric(p: { resultado: ResultadoCtgricDar; data: string; observacao?: string }): Promise<void> {
+    return gravar(() => fonte().registrarManifestacaoCtgricDar(p));
+  }
+
+  /** P-05: "ressalvas" → "no CIG" (a CGOV já incorporou as ressalvas). `data` = 'aaaa-mm-dd'. */
+  function encaminharCig(data: string): Promise<void> {
+    return gravar(() => fonte().encaminharMinutaDarCig(data));
+  }
+
+  /** P-05: registra a deliberação do CIG. Aprovada → "aprovada pelo CIG"; reprovada → volta a "minuta". */
+  function registrarDeliberacaoCig(p: { resultado: ResultadoCigDar; data: string; observacao?: string }): Promise<void> {
+    return gravar(() => fonte().registrarDeliberacaoCigDar(p));
+  }
+
   /** "aprovada pelo CIG" → "publicada": o apetite passa a valer (relê os riscos). */
   function registrarPortaria(p: NovaPortariaDar): Promise<void> {
     return gravar(() => fonte().registrarPortariaDar(p), true);
@@ -128,6 +153,9 @@ export const useDarStore = defineStore('dar', () => {
     carregar,
     salvarMinuta,
     encaminharCtgric,
+    registrarManifestacaoCtgric,
+    encaminharCig,
+    registrarDeliberacaoCig,
     registrarPortaria,
     retificarPortaria,
     limpar,

@@ -440,15 +440,23 @@ describe('fonte Supabase — gravações e fluxo (Supabase local)', () => {
     await cgov.encaminharMinutaDarCtgric(hoje);
     // A minuta não muda o vigente: o risco continua como estava.
     expect((await gestor.relerRisco(id))!.isCritico).toBe(false);
-    // CTGRIC e CIG ainda não têm tela (P-05): o teste chama as RPCs direto, como a CGOV.
-    const rpcCgov = await entrarComo('cgov@radar.test');
-    for (const [rpc, args] of [
-      ['registrar_manifestacao_ctgric_dar', { p_resultado: 'favoravel', p_data: hoje, p_observacao: null }],
-      ['registrar_deliberacao_cig_dar', { p_resultado: 'aprovada', p_data: hoje, p_observacao: null }],
-    ] as const) {
-      const { error } = await rpcCgov.rpc(rpc, args);
-      expect(error).toBeNull();
-    }
+    // P-05: CTGRIC e CIG pela fonte. Quem não é CGOV é recusado.
+    expect((await erroDe(gestor.registrarManifestacaoCtgricDar({ resultado: 'favoravel', data: hoje }))).tipo).toBe('permissao');
+    // Rodada 1: o CTGRIC pede ressalvas, a CGOV ajusta e encaminha ao CIG, que reprova; a minuta volta à etapa 1.
+    await cgov.registrarManifestacaoCtgricDar({ resultado: 'com_ressalvas', data: hoje, observacao: 'Ressalva de teste.' });
+    expect((await cgov.lerSituacaoDar())!.etapa).toBe('ressalvas');
+    await cgov.encaminharMinutaDarCig(hoje);
+    expect((await cgov.lerSituacaoDar())!.etapa).toBe('no_cig');
+    await cgov.registrarDeliberacaoCigDar({ resultado: 'reprovada', data: hoje, observacao: 'Reprovação de teste.' });
+    const reprovada = (await cgov.lerSituacaoDar())!;
+    expect(reprovada.etapa).toBe('minuta');
+    expect(reprovada.observacaoReprovacaoCig).toBe('Reprovação de teste.');
+    expect((await gestor.relerRisco(id))!.isCritico).toBe(false); // o apetite vigente não mudou
+    // Rodada 2: encaminha de novo, o CTGRIC é favorável e o CIG aprova.
+    await cgov.encaminharMinutaDarCtgric(hoje);
+    await cgov.registrarManifestacaoCtgricDar({ resultado: 'favoravel', data: hoje });
+    await cgov.registrarDeliberacaoCigDar({ resultado: 'aprovada', data: hoje });
+    expect((await cgov.lerSituacaoDar())!.etapa).toBe('aprovada_cig');
     expect((await erroDe(gestor.registrarPortariaDar({ numero: 'T-integração', data: hoje }))).tipo).toBe('permissao');
     await cgov.registrarPortariaDar({ numero: 'T-integração (teste)', data: hoje });
     const depois = (await gestor.relerRisco(id))!;

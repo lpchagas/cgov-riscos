@@ -43,7 +43,9 @@ import Chip from '../components/ui/Chip.vue';
 import BrButton from '../components/govbr/BrButton.vue';
 import BrMessage from '../components/govbr/BrMessage.vue';
 import BrTabs from '../components/govbr/BrTabs.vue';
+import AvisoReprovacaoCig from '../components/radar/AvisoReprovacaoCig.vue';
 import BrStep, { type PassoStep } from '../components/govbr/BrStep.vue';
+import { PASSO_DA_ETAPA, dataBr, montarPassosRitoDar } from '../utils/passosRitoDar';
 
 const riscosStore = useRiscosStore();
 const authStore = useAuthStore();
@@ -52,8 +54,6 @@ const { mostrar } = useToast();
 
 onMounted(() => void darStore.carregar());
 
-/** 'aaaa-mm-dd' → 'dd/mm/aaaa'. Ex.: '2025-04-15' → '15/04/2025'. */
-const dataBr = (d?: string) => (d ? d.split('-').reverse().join('/') : '');
 const avisarErro = (e: unknown) => mostrar({ tom: 'perigo', mensagem: (e as Error).message });
 
 // ---------------------------------------------------------------------------
@@ -115,33 +115,8 @@ const podeEncaminhar = computed(() => authStore.isCgov && (etapa.value === null 
 /** Etapas 2 a 4: o rito anda fora daqui (P-05 e P-10). */
 const foraDaCgov = computed(() => etapa.value !== null && etapa.value !== 'minuta');
 
-const PASSO_DA_ETAPA: Record<EtapaDar, number> = {
-  minuta: 1, no_ctgric: 2, ressalvas: 2, no_cig: 3, aprovada_cig: 4, publicada: 5,
-};
-const ROTULO_CTGRIC = { favoravel: 'favorável', com_ressalvas: 'com ressalvas', desfavoravel: 'desfavorável' } as const;
-const ROTULO_CIG = { aprovada: 'aprovada', reprovada: 'reprovada' } as const;
-
-/** As 5 etapas do rito, com a data de cada passo já cumprido. */
-const passos = computed<PassoStep[]>(() => {
-  const s = situacao.value;
-  const em = (rotulo: string, d?: string) => (d ? `${rotulo} em ${dataBr(d)}` : undefined);
-  const ctgric = s?.dataManifestacaoCtgric
-    ? `${s.resultadoCtgric ? ROTULO_CTGRIC[s.resultadoCtgric] : 'manifestação'} em ${dataBr(s.dataManifestacaoCtgric)}`
-    : em('encaminhada', s?.dataEncaminhadaCtgric);
-  return [
-    { numero: 1, titulo: 'Minuta da CGOV', subtitulo: emAndamento.value ? `minuta nº ${s!.minutaNumero}` : 'nova minuta' },
-    { numero: 2, titulo: 'Manifestação do CTGRIC', subtitulo: emAndamento.value ? ctgric : undefined },
-    {
-      numero: 3,
-      titulo: 'Deliberação do CIG',
-      subtitulo: emAndamento.value && s?.dataDeliberacaoCig
-        ? `${s.resultadoCig ? ROTULO_CIG[s.resultadoCig] : 'deliberação'} em ${dataBr(s.dataDeliberacaoCig)}`
-        : undefined,
-    },
-    { numero: 4, titulo: 'Portaria do Presidente' },
-    { numero: 5, titulo: 'Vigente' },
-  ];
-});
+/** As 5 etapas do rito, com a data de cada passo já cumprido (cálculo compartilhado com a P-05). */
+const passos = computed<PassoStep[]>(() => montarPassosRitoDar(situacao.value));
 const passoAtivo = computed(() => (etapa.value ? PASSO_DA_ETAPA[etapa.value] : 1));
 
 // Rascunho da minuta na tela (só vai ao banco em "Salvar minuta").
@@ -413,6 +388,15 @@ async function confirmarEncaminhamento(): Promise<void> {
               {{ darStore.erro.message }}
             </BrMessage>
 
+            <!-- P-05: a minuta voltou à etapa 1 porque o CIG a reprovou; some quando ela é encaminhada de novo. -->
+            <AvisoReprovacaoCig
+              v-if="etapa === 'minuta' && situacao?.dataReprovacaoCig"
+              :minuta-numero="situacao.minutaNumero"
+              :data="situacao.dataReprovacaoCig"
+              :observacao="situacao.observacaoReprovacaoCig"
+              mostrar-link-rito
+            />
+
             <section class="cartao" aria-labelledby="titulo-rito">
               <div class="cartao__cabecalho">
                 <div>
@@ -445,7 +429,9 @@ async function confirmarEncaminhamento(): Promise<void> {
                   A minuta nº {{ situacao!.minutaNumero }} está na etapa seguinte do rito e fica só para leitura.
                 </BrMessage>
                 <div class="acoes">
-                  <BrButton variant="secondary" icon="fa-solid fa-gavel" disabled>Registrar na tela do rito (P-05)</BrButton>
+                  <RouterLink to="/plano/rito" class="link-acao">
+                    Registrar na tela do rito (P-05) <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                  </RouterLink>
                   <RouterLink to="/plano/publicacao" class="link-acao">
                     Registrar publicação (P-10) <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
                   </RouterLink>

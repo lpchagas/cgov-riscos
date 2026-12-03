@@ -682,6 +682,7 @@ describe('situacaoDarDoBanco (LAC-08)', () => {
     });
     expect(s.dataEncaminhadaCig).toBeUndefined();
     expect(s.portariaNumero).toBeUndefined();
+    expect(s.dataReprovacaoCig).toBeUndefined();
     expect(s.categorias).toEqual([
       { categoriaId: 2, apetiteProposto: 'baixo', justificativa: 'Proposta.' },
       { categoriaId: 9, apetiteProposto: 'pendente_dar', justificativa: undefined },
@@ -691,6 +692,15 @@ describe('situacaoDarDoBanco (LAC-08)', () => {
       antes: { numero: '1', dataPublicacao: '2026-11-20' }, depois: { dataPublicacao: '2026-11-19' },
     });
     expect(s.eventos[0].resultado).toBeUndefined();
+  });
+
+  it('traz a última reprovação do CIG (data e observação) vinda da visão', () => {
+    const s = situacaoDarDoBanco(
+      { minuta_id: 'm1', minuta_numero: 1, etapa: 'minuta', data_reprovacao_cig: '2026-12-01', observacao_reprovacao_cig: 'Rever a categoria 2.' },
+      [],
+      [],
+    );
+    expect(s).toMatchObject({ dataReprovacaoCig: '2026-12-01', observacaoReprovacaoCig: 'Rever a categoria 2.' });
   });
 
   it('fora de "ressalvas" não há prazo', () => {

@@ -310,7 +310,7 @@ Criada pela migração `20261127001` (LAC-08, [[0022-apetite-so-muda-pela-portar
 
 ### `dar_rito_eventos`
 
-Histórico **imutável** do rito: o banco recusa `UPDATE` e `DELETE` até para o dono, e o `TRUNCATE`. É a trilha do rito (a tabela não está entre as 8 auditadas por `auditoria_log`: pendência conhecida).
+Histórico **imutável** do rito: o banco recusa `UPDATE` e `DELETE` até para o dono, e o `TRUNCATE`. É a trilha do rito; além disso, as inclusões nela também são copiadas para `auditoria_log` (gatilho `trg_auditoria_dar_rito_eventos`, com `registro_id` vazio porque o `id` é numérico: ele vai no JSON).
 
 | Tabela | Coluna | Tipo | Nulo? | Domínio | Significado | Regra | Dado pessoal |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -346,7 +346,7 @@ As visões abaixo não são tabelas (não entram na contagem de tabelas nem de c
 | --- | --- | --- |
 | `alertas_kri_situacao` | `20261123002` | `vence_em` (10º dia útil depois da ciência), `dia_atual` (dias úteis desde a ciência, no máximo 99; no alerta encerrado conta até o encerramento), `vencido` (aberto e passou de 10) e `dias_uteis_vencido`. |
 | `comunicacoes_cgov_situacao` | `20261123003` | `prazo_dias_uteis` (da ciência ao envio), `no_prazo` (até 10), `vence_em` e `situacao` (`nova` ou `ciencia_registrada`). |
-| `dar_situacao` | `20261127001` | Uma linha: a minuta em andamento ou, sem ela, a última publicada (`minuta_id`, `minuta_numero`, `etapa`), as datas e os resultados do CTGRIC e do CIG da **rodada atual** (depois da última reprovação do CIG), a portaria da minuta (`portaria_numero`, `portaria_data`, `portaria_link`), o prazo das ressalvas (`dia_prazo` em dias úteis desde a manifestação do CTGRIC e `dentro_prazo`, até 10) e a portaria **vigente** (`portaria_vigente_minuta`, `portaria_vigente_numero`, `portaria_vigente_data`, `portaria_vigente_link`). Não mostra a reprovação do CIG (pendência conhecida). |
+| `dar_situacao` | `20261127001` | Uma linha: a minuta em andamento ou, sem ela, a última publicada (`minuta_id`, `minuta_numero`, `etapa`), as datas e os resultados do CTGRIC e do CIG da **rodada atual** (depois da última reprovação do CIG), a portaria da minuta (`portaria_numero`, `portaria_data`, `portaria_link`), o prazo das ressalvas (`dia_prazo` em dias úteis desde a manifestação do CTGRIC e `dentro_prazo`, até 10) a portaria **vigente** (`portaria_vigente_minuta`, `portaria_vigente_numero`, `portaria_vigente_data`, `portaria_vigente_link`) e a **última reprovação do CIG** desta minuta (`data_reprovacao_cig` e `observacao_reprovacao_cig`, vazias se nunca houve), que as datas da rodada atual não mostram. |
 
 ### `historico_fluxo`
 
@@ -368,7 +368,7 @@ As visões abaixo não são tabelas (não entram na contagem de tabelas nem de c
 | Tabela | Coluna | Tipo | Nulo? | Domínio | Significado | Regra | Dado pessoal |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `auditoria_log` | `id` | `uuid` | não | chave primária | Identificador do registro. | — | não |
-| `auditoria_log` | `tabela_afetada` | `text` | não | uma das 8 tabelas auditadas | Tabela em que houve a mudança. | RN-095 | não |
+| `auditoria_log` | `tabela_afetada` | `text` | não | uma das tabelas auditadas (inclui as 4 `dar_*`) | Tabela em que houve a mudança. | RN-095 | não |
 | `auditoria_log` | `registro_id` | `uuid` | sim | uuid, sem chave estrangeira | Identificador da linha alterada; vazio nas linhas da DAR (id numérico vai no JSON). | RN-095 | não |
 | `auditoria_log` | `operacao` | `text` | não | `INSERT`, `UPDATE` ou `DELETE` (gravado pelo gatilho) | Tipo da mudança. | RN-095 | não |
 | `auditoria_log` | `dados_novos` | `jsonb` | sim | JSON | Retrato da linha depois da mudança; vazio na exclusão. | RN-095 | sim (retrato da linha) |
