@@ -111,6 +111,7 @@ const todosOsGrupos = computed<{ titulo: string; itens: ItemMenu[] }[]>(() => [
   {
     titulo: 'Deliberação',
     itens: [
+      { nomeRota: 'rito-dar', rotulo: 'Rito da DAR (CTGRIC e CIG)', icone: 'fa-solid fa-gavel' },
       { nomeRota: 'publicacao-dar-plano', rotulo: 'Publicação (DAR e Plano)', icone: 'fa-solid fa-scroll' },
       {
         nomeRota: 'validacao-um-clique',
