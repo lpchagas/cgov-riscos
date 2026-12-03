@@ -21,7 +21,8 @@ import { definirFonteParaTeste, useRiscosStore } from '../../src/stores/riscosSt
 import { useAuthStore, PERFIS_DEMO_ICMBIO } from '../../src/stores/authStore';
 import { useDarStore } from '../../src/stores/darStore';
 import { criarFonteDemonstracao, publicarDarParaTeste } from '../../src/services/dados/fonteDemonstracao';
-import type { EtapaDar } from '../../src/services/dados/tipos';
+import type { EtapaDar, FonteDados } from '../../src/services/dados/tipos';
+import { hojeEmBrasilia } from '../../src/utils/diasUteis';
 import type { PapelGovernanca } from '../../src/types/radar.types';
 import { simularImpactoDar, resumirImpactoDar } from '../../src/utils/darImpacto';
 import DeclaracaoApetiteDarView from '../../src/views/DeclaracaoApetiteDarView.vue';
@@ -77,15 +78,25 @@ describe('Página Apetite (DAR) — P-01', () => {
   afterEach(() => definirFonteParaTeste(null));
 
   /** Monta a tela como `papel`, com a minuta nº 2 da demonstração na etapa pedida. */
-  async function montar(papel: PapelGovernanca = 'cgov', etapa: Exclude<EtapaDar, 'publicada'> = 'minuta') {
+  async function montar(
+    papel: PapelGovernanca = 'cgov',
+    etapa: Exclude<EtapaDar, 'publicada'> = 'minuta',
+    preparar?: (fonte: FonteDados) => Promise<void>,
+  ) {
     useAuthStore().alternarPerfilDemo(papel);
-    definirFonteParaTeste(criarFonteDemonstracao('normal', { quemSou: () => PERFIS_DEMO_ICMBIO[papel], etapaMinutaDemo: etapa }));
+    // `preparar` roda como CGOV (só ela grava o rito) e depois a página abre com o perfil pedido.
+    let papelAtual: PapelGovernanca = preparar ? 'cgov' : papel;
+    const fonte = criarFonteDemonstracao('normal', { quemSou: () => PERFIS_DEMO_ICMBIO[papelAtual], etapaMinutaDemo: etapa });
+    if (preparar) await preparar(fonte);
+    papelAtual = papel;
+    definirFonteParaTeste(fonte);
     await useRiscosStore().carregar();
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
         { path: '/dar', name: 'dar-apetite', component: DeclaracaoApetiteDarView },
         { path: '/plano/publicacao', name: 'publicacao-dar-plano', component: { template: '<div />' } },
+        { path: '/plano/rito', name: 'rito-dar', component: { template: '<div />' } },
         ...['riscos-lista', 'ficha-bowtie-detalhe'].map((name) => ({ path: `/${name}/:id?`, name, component: { template: '<div />' } })),
       ],
     });
@@ -182,13 +193,14 @@ describe('Página Apetite (DAR) — P-01', () => {
     w.unmount();
   });
 
-  it('no CTGRIC: minuta travada, P-05 desabilitada e link para a P-10', async () => {
+  it('no CTGRIC: minuta travada, link para a tela do rito (P-05) e link para a P-10', async () => {
     const w = await montar('cgov', 'no_ctgric');
     await abrirAba(w, 'Proposta e rito');
     expect(w.find('nav[aria-label="Etapas do rito da DAR"] [aria-current="step"]').text()).toContain('Manifestação do CTGRIC');
     expect(botao(w, 'Salvar minuta')).toBeUndefined();
-    const p05 = w.findAll('button').find((b) => b.text().includes('Registrar na tela do rito (P-05)'))!;
-    expect(p05.attributes('disabled')).toBeDefined();
+    const p05 = w.findAll('a').find((a) => a.text().includes('Registrar na tela do rito (P-05)'))!;
+    expect(p05.attributes('href')).toBe('/plano/rito');
+    expect(w.findAll('button').some((b) => b.text().includes('Registrar na tela do rito'))).toBe(false);
     const p10 = w.findAll('a').find((a) => a.text().includes('Registrar publicação (P-10)'))!;
     expect(p10.attributes('href')).toBe('/plano/publicacao');
     w.unmount();
@@ -205,6 +217,50 @@ describe('Página Apetite (DAR) — P-01', () => {
     expect(w.text()).toMatch(/Dia 12 de 10 dias úteis/);
     expect(w.text()).toContain('O prazo de 10 dias úteis para incorporar as ressalvas passou.');
     expect(botao(w, 'Salvar minuta')!.attributes('disabled')).toBeUndefined();
+    w.unmount();
+  });
+
+  // -------------------------------------------------------------------------
+  // P-05: aviso de reprovação do CIG
+  // -------------------------------------------------------------------------
+  /** A minuta fica "no CIG" e o CIG a reprova (como a CGOV faria na tela do rito); a página abre como `papel`. */
+  async function montarReprovada(papel: PapelGovernanca = 'cgov') {
+    const w = await montar(papel, 'no_cig', (f) =>
+      f.registrarDeliberacaoCigDar({ resultado: 'reprovada', data: hojeEmBrasilia(), observacao: 'Rever Operacional.' }),
+    );
+    await abrirAba(w, 'Proposta e rito');
+    return w;
+  }
+
+  it('depois da reprovação do CIG, a minuta volta à etapa 1 e a aba mostra o aviso com a data e o motivo', async () => {
+    const w = await montarReprovada('cgov');
+    expect(useDarStore().situacao!.etapa).toBe('minuta');
+    expect(w.text()).toContain('O CIG reprovou a minuta nº 2 em');
+    expect(w.text()).toContain('Rever Operacional.');
+    expect(w.text()).toContain('Ajuste a minuta em 30 dias (F3.13)');
+    expect(w.text()).toContain('O apetite vigente não mudou.');
+    w.unmount();
+  });
+
+  it('sem reprovação, não há aviso', async () => {
+    const w = await montar('cgov', 'minuta');
+    await abrirAba(w, 'Proposta e rito');
+    expect(w.text()).not.toContain('O CIG reprovou');
+    w.unmount();
+  });
+
+  it('o aviso some quando a minuta é encaminhada de novo ao CTGRIC', async () => {
+    const w = await montarReprovada('cgov');
+    await useDarStore().encaminharCtgric(hojeEmBrasilia());
+    await flushPromises();
+    expect(useDarStore().situacao!.etapa).toBe('no_ctgric');
+    expect(w.text()).not.toContain('O CIG reprovou');
+    w.unmount();
+  });
+
+  it('todos os perfis leem o aviso (o gestor também)', async () => {
+    const w = await montarReprovada('gestor');
+    expect(w.text()).toContain('O CIG reprovou a minuta nº 2 em');
     w.unmount();
   });
 });

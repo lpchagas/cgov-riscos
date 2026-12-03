@@ -43,6 +43,7 @@ import Chip from '../components/ui/Chip.vue';
 import BrButton from '../components/govbr/BrButton.vue';
 import BrMessage from '../components/govbr/BrMessage.vue';
 import BrTabs from '../components/govbr/BrTabs.vue';
+import AvisoReprovacaoCig from '../components/radar/AvisoReprovacaoCig.vue';
 import BrStep, { type PassoStep } from '../components/govbr/BrStep.vue';
 import { PASSO_DA_ETAPA, dataBr, montarPassosRitoDar } from '../utils/passosRitoDar';
 
@@ -387,6 +388,15 @@ async function confirmarEncaminhamento(): Promise<void> {
               {{ darStore.erro.message }}
             </BrMessage>
 
+            <!-- P-05: a minuta voltou à etapa 1 porque o CIG a reprovou; some quando ela é encaminhada de novo. -->
+            <AvisoReprovacaoCig
+              v-if="etapa === 'minuta' && situacao?.dataReprovacaoCig"
+              :minuta-numero="situacao.minutaNumero"
+              :data="situacao.dataReprovacaoCig"
+              :observacao="situacao.observacaoReprovacaoCig"
+              mostrar-link-rito
+            />
+
             <section class="cartao" aria-labelledby="titulo-rito">
               <div class="cartao__cabecalho">
                 <div>
@@ -419,7 +429,9 @@ async function confirmarEncaminhamento(): Promise<void> {
                   A minuta nº {{ situacao!.minutaNumero }} está na etapa seguinte do rito e fica só para leitura.
                 </BrMessage>
                 <div class="acoes">
-                  <BrButton variant="secondary" icon="fa-solid fa-gavel" disabled>Registrar na tela do rito (P-05)</BrButton>
+                  <RouterLink to="/plano/rito" class="link-acao">
+                    Registrar na tela do rito (P-05) <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                  </RouterLink>
                   <RouterLink to="/plano/publicacao" class="link-acao">
                     Registrar publicação (P-10) <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
                   </RouterLink>
