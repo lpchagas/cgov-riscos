@@ -582,6 +582,30 @@ export function criarFonteSupabase(cliente: SupabaseClient): FonteDados {
       conferir(await cliente.rpc('encaminhar_minuta_dar_ctgric', { p_data: data }));
     },
 
+    async registrarManifestacaoCtgricDar(p) {
+      conferir(
+        await cliente.rpc('registrar_manifestacao_ctgric_dar', {
+          p_resultado: p.resultado,
+          p_data: p.data,
+          p_observacao: p.observacao ?? null,
+        }),
+      );
+    },
+
+    async encaminharMinutaDarCig(data) {
+      conferir(await cliente.rpc('encaminhar_minuta_dar_cig', { p_data: data }));
+    },
+
+    async registrarDeliberacaoCigDar(p) {
+      conferir(
+        await cliente.rpc('registrar_deliberacao_cig_dar', {
+          p_resultado: p.resultado,
+          p_data: p.data,
+          p_observacao: p.observacao ?? null,
+        }),
+      );
+    },
+
     async registrarPortariaDar(p) {
       conferir(
         await cliente.rpc('registrar_portaria_dar', { p_numero: p.numero, p_data: p.data, p_link: p.link ?? null }),

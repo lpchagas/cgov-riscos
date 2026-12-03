@@ -1266,6 +1266,43 @@ export function criarFonteDemonstracao(
       m.etapa = 'no_ctgric';
     },
 
+    async registrarManifestacaoCtgricDar(p) {
+      exigirCgovDar();
+      const m = minutaDarEmAndamento() ?? recusarDar('não há minuta da DAR em andamento.', 'P0002');
+      exigirEtapaDar(m, 'no_ctgric', 'registrar a manifestação do CTGRIC');
+      if (!['favoravel', 'com_ressalvas', 'desfavoravel'].includes(p.resultado)) {
+        recusarDar('resultado do CTGRIC inválido: use favoravel, com_ressalvas ou desfavoravel.', '22023');
+      }
+      const d = conferirDataDar(m, p.data, 'da manifestação do CTGRIC');
+      m.eventos.push(
+        eventoDar(m.id, { tipo: 'manifestacao_ctgric', dataEvento: d, resultado: p.resultado, observacao: p.observacao?.trim() || undefined }, quemSou().id),
+      );
+      // Favorável e desfavorável seguem para o CIG; com ressalvas, a CGOV ajusta primeiro.
+      m.etapa = p.resultado === 'com_ressalvas' ? 'ressalvas' : 'no_cig';
+    },
+
+    async encaminharMinutaDarCig(data) {
+      exigirCgovDar();
+      const m = minutaDarEmAndamento() ?? recusarDar('não há minuta da DAR em andamento.', 'P0002');
+      exigirEtapaDar(m, 'ressalvas', 'encaminhar ao CIG');
+      const d = conferirDataDar(m, data, 'do encaminhamento ao CIG');
+      m.eventos.push(eventoDar(m.id, { tipo: 'encaminhada_cig', dataEvento: d }, quemSou().id));
+      m.etapa = 'no_cig';
+    },
+
+    async registrarDeliberacaoCigDar(p) {
+      exigirCgovDar();
+      const m = minutaDarEmAndamento() ?? recusarDar('não há minuta da DAR em andamento.', 'P0002');
+      exigirEtapaDar(m, 'no_cig', 'registrar a deliberação do CIG');
+      if (!['aprovada', 'reprovada'].includes(p.resultado)) recusarDar('resultado do CIG inválido: use aprovada ou reprovada.', '22023');
+      const d = conferirDataDar(m, p.data, 'da deliberação do CIG');
+      m.eventos.push(
+        eventoDar(m.id, { tipo: 'deliberacao_cig', dataEvento: d, resultado: p.resultado, observacao: p.observacao?.trim() || undefined }, quemSou().id),
+      );
+      // Aprovada segue para a portaria; reprovada volta à CGOV (o apetite vigente não muda).
+      m.etapa = p.resultado === 'aprovada' ? 'aprovada_cig' : 'minuta';
+    },
+
     async registrarPortariaDar(p) {
       exigirCgovDar();
       const m =
