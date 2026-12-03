@@ -127,3 +127,9 @@ Risco Crítico é o residual fora do apetite da DAR, nunca o nível Extremo (> 1
 Telas e store ligados às RPCs que já existem (`registrar_manifestacao_ctgric_dar`, `encaminhar_minuta_dar_cig`,
 `registrar_deliberacao_cig_dar`) e leitura de `dar_rito_eventos`; sem migração nova. Atualizar RF-124, RF-127,
 mapa de telas e matriz de acesso quando for implementado.
+
+## 7. Desenho feito (2026-12-02) — aguardando a aprovação da CGOV
+
+Página ✏️ Trabalho — Rito da DAR (CTGRIC e CIG), seção `146:3224`: quatro quadros de computador (aguardando o CTGRIC `144:2584`, com ressalvas `146:768`, aguardando o CIG `146:1223`, CIG reprovou `146:1713`), quatro diálogos de confirmação (`146:2286`, `146:2307`, `146:2324`, `146:2341`) e dois de celular (`146:2433` e `146:2798`), mais a nota para a apresentação. O aviso de reprovação na aba Proposta e rito está na página ✏️ Trabalho — Apetite (DAR), quadro `146:5138`.
+
+Chamadas feitas no desenho, para a CGOV conferir: a etapa 5 do rito ficou como na P-01; o histórico é uma tabela só de leitura com 4 colunas; a tabela do histórico foi montada com quadros (não com o componente DataTable); o estado "travado" usa opacidade 50%; nos diálogos, o botão da reprovação do CIG usa a variante de alerta. Nenhum componente da biblioteca foi criado ou alterado, então não há passo no Figma (publicar a biblioteca nem Code Connect).

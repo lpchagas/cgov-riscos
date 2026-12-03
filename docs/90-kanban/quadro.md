@@ -67,12 +67,12 @@ kanban-plugin: basic
 
 ## Pronto para iniciar (WIP 5)
 
-- [ ] [figma] Modelagem — P-05 (parte da DAR: telas do CTGRIC e do CIG): desenhar no arquivo RADAR — Painel o par 📌 Original × ✏️ Trabalho (computador 1440 e celular 390) só com componentes da biblioteca, pelo [[manual-fluxo-figma-vscode]] (skills `figma:figma-use` e `figma:figma-generate-design`), para **registrar a manifestação do CTGRIC** (favorável, com ressalvas ou desfavorável, com data e observação) **e a deliberação do CIG** (aprovada ou reprovada) sobre a minuta da DAR; a CGOV aprova antes do código · origem: [[mapa-telas]] §2 (P-05); hoje o banco já guarda os dois passos pelas RPCs `registrar_manifestacao_ctgric_dar` e `registrar_deliberacao_cig_dar`, mas sem tela (a aba Proposta e rito da P-01 mostra o botão da P-05 desabilitado) · IDs: UC-18, LAC-08, RF-124, RF-127, RF-195 (prazo das ressalvas) · tabelas `dar_minutas`, `dar_rito_eventos` · #normativo · **entrou em 2026-12-02**, ao fim da LAC-08; o que diz respeito ao Plano de Gestão de Riscos continua no cartão "P-05 Rito dos colegiados" (LAC-02)
 
 
 
 ## Modelagem (WIP 3)
 
+- [ ] [figma] Modelagem — P-05 (parte da DAR: telas do CTGRIC e do CIG): desenhar no arquivo RADAR — Painel o par 📌 Original × ✏️ Trabalho (computador 1440 e celular 390) só com componentes da biblioteca, pelo [[manual-fluxo-figma-vscode]] (skills `figma:figma-use` e `figma:figma-generate-design`), para **registrar a manifestação do CTGRIC** (favorável, com ressalvas ou desfavorável, com data e observação) **e a deliberação do CIG** (aprovada ou reprovada) sobre a minuta da DAR; a CGOV aprova antes do código · origem: [[mapa-telas]] §2 (P-05); hoje o banco já guarda os dois passos pelas RPCs `registrar_manifestacao_ctgric_dar` e `registrar_deliberacao_cig_dar`, mas sem tela (a aba Proposta e rito da P-01 mostra o botão da P-05 desabilitado) · IDs: UC-18, LAC-08, RF-124, RF-127, RF-195 (prazo das ressalvas) · tabelas `dar_minutas`, `dar_rito_eventos` · #normativo · **entrou em 2026-12-02**, ao fim da LAC-08; o que diz respeito ao Plano de Gestão de Riscos continua no cartão "P-05 Rito dos colegiados" (LAC-02) · **desenhado em 2026-12-02, aguardando a aprovação da CGOV** (página ✏️ Trabalho — Rito da DAR (CTGRIC e CIG), seção `146:3224`; aviso de reprovação também na ✏️ Trabalho — Apetite (DAR), quadro `146:5138`; desenho em `docs/superpowers/specs/2026-12-02-p05-rito-dar-ctgric-cig-design.md`); depois da aprovação: copiar para a 📌 Original e implementar
 
 
 
