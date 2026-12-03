@@ -128,10 +128,12 @@ function pedirConfirmacaoCtgric(): void {
  * Ao falhar (ex.: outra pessoa já registrou e a etapa mudou), a tela mostra a frase do banco e
  * RELÊ a situação, para não ficar mostrando um formulário velho.
  */
-async function gravarEAvisar(acao: () => Promise<void>, sucesso: string): Promise<boolean> {
+async function gravarEAvisar(acao: () => Promise<void>, sucesso: string, fecharDialogo: () => void): Promise<boolean> {
   try {
     await acao();
   } catch (e) {
+    // Fecha o diálogo ANTES de reler: durante a releitura o botão "Confirmar" voltaria a ficar ativo.
+    fecharDialogo();
     avisarErro(e);
     await darStore.carregar();
     return false;
@@ -146,6 +148,7 @@ async function confirmarCtgric(): Promise<void> {
   const ok = await gravarEAvisar(
     () => darStore.registrarManifestacaoCtgric({ resultado: f.resultado, data: f.data, observacao: f.observacao.trim() || undefined }),
     'Manifestação do CTGRIC registrada.',
+    () => { confirmandoCtgric.value = false; },
   );
   confirmandoCtgric.value = false;
   if (ok) formCtgric.value = { resultado: 'favoravel', data: '', observacao: '' };
@@ -158,7 +161,7 @@ async function encaminharAoCig(): Promise<void> {
   if (darStore.gravando) return;
   erroDataCig.value = conferirData(dataCig.value, 'do encaminhamento ao CIG');
   if (erroDataCig.value) return;
-  const ok = await gravarEAvisar(() => darStore.encaminharCig(dataCig.value), 'Minuta encaminhada ao CIG.');
+  const ok = await gravarEAvisar(() => darStore.encaminharCig(dataCig.value), 'Minuta encaminhada ao CIG.', () => {});
   if (ok) dataCig.value = '';
 }
 
@@ -204,6 +207,7 @@ async function confirmarCig(): Promise<void> {
   const ok = await gravarEAvisar(
     () => darStore.registrarDeliberacaoCig({ resultado: f.resultado, data: f.data, observacao: f.observacao.trim() || undefined }),
     reprovou ? 'Reprovação do CIG registrada. A minuta voltou à etapa 1.' : 'Deliberação do CIG registrada.',
+    () => { confirmandoCig.value = false; },
   );
   confirmandoCig.value = false;
   if (ok) formCig.value = { resultado: 'aprovada', data: '', observacao: '' };

@@ -128,6 +128,42 @@ describe('Página Rito da DAR (CTGRIC e CIG) — P-05', () => {
     expect(useDarStore().situacao?.etapa).toBe('no_ctgric');
   });
 
+  it('data anterior ao encaminhamento: só o banco recusa, e a frase dele chega à pessoa pelo aviso', async () => {
+    const w = await montar('cgov', 'no_ctgric');
+    // A minuta foi encaminhada há 20 dias; 30 dias atrás não é futura (a tela deixa passar), mas o banco recusa.
+    const antes = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+    await digitar(w, 'Data da manifestação', antes);
+    await botao(w, 'Registrar manifestação')!.trigger('click');
+    await flushPromises();
+    botaoDoDialogo('Confirmar').click();
+    await flushPromises();
+    expect(mensagens()).toContain('não pode ser anterior');
+    expect(useDarStore().situacao?.etapa).toBe('no_ctgric');
+  });
+
+  it('erro de gravação fecha o diálogo na hora, sem esperar a releitura (não dá para confirmar de novo)', async () => {
+    const w = await montar('cgov', 'no_ctgric');
+    const antes = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+    await digitar(w, 'Data da manifestação', antes);
+    await botao(w, 'Registrar manifestação')!.trigger('click');
+    await flushPromises();
+    // A releitura que vem depois do erro fica pendurada: o diálogo já tem de ter fechado.
+    vi.spyOn(fonte, 'lerSituacaoDar').mockImplementation(() => new Promise(() => {}));
+    botaoDoDialogo('Confirmar').click();
+    await flushPromises();
+    expect(dialogo()).toBeNull();
+  });
+
+  it('sem minuta nenhuma: estado vazio com link para /dar e sem formulário', async () => {
+    const w = await montar('cgov', 'no_ctgric');
+    vi.spyOn(fonte, 'lerSituacaoDar').mockResolvedValue(null);
+    await useDarStore().carregar();
+    await flushPromises();
+    expect(w.text()).toContain('Não há minuta em andamento');
+    expect(w.findAll('a').some((a) => a.attributes('href') === '/dar')).toBe(true);
+    expect(w.find('input[type="date"]').exists()).toBe(false);
+  });
+
   it('etapa mudou por baixo: o toast diz em que etapa a minuta está e a página relê', async () => {
     const w = await montar('cgov', 'no_ctgric');
     await digitar(w, 'Data da manifestação', hojeEmBrasilia());

@@ -52,7 +52,7 @@ preside e a publicação acontecem fora do sistema. O que os colegiados decidem 
 | [[UC-15-registrar-medicao-de-kri-e-tratar-alerta\|UC-15]] | Registrar medição de KRI e tratar alerta | Gestor de riscos | parcial (LAC-03: falta o alerta, RF-102) |
 | [[UC-16-comunicar-fato-de-risco-a-cgov\|UC-16]] | Comunicar fato de risco à CGOV (6 hipóteses) | Gestor de riscos | proposto (LAC-04) |
 | [[UC-17-verificar-e-consolidar-plano\|UC-17]] | Verificar e consolidar o Plano de Gestão de Riscos | CGOV | proposto (LAC-01) |
-| [[UC-18-registrar-manifestacao-ctgric-e-deliberacao-cig\|UC-18]] | Registrar a manifestação do CTGRIC e a deliberação do CIG sobre a DAR e o Plano | CGOV (secretaria) | parcial (DAR no banco, sem tela; o Plano segue na LAC-02) |
+| [[UC-18-registrar-manifestacao-ctgric-e-deliberacao-cig\|UC-18]] | Registrar a manifestação do CTGRIC e a deliberação do CIG sobre a DAR e o Plano | CGOV (secretaria) | parcial (DAR no banco e na tela P-05; o Plano segue na LAC-02) |
 | [[UC-19-emitir-relatorio-trimestral\|UC-19]] | Emitir relatório trimestral ao CTGRIC e ao CIG | CGOV | proposto (LAC-05) |
 | [[UC-20-consultar-painel-e-trilha-de-auditoria\|UC-20]] | Consultar painel e trilha de auditoria | Qualquer perfil com acesso | implementado |
 | [[UC-21-comunicar-risco-critico-para-o-plano\|UC-21]] | Comunicar risco crítico para composição do Plano | Gestor de riscos | proposto (LAC-01) |
