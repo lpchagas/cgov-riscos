@@ -184,6 +184,8 @@ const chipCig = computed<ChipCarta | null>(() => {
 
 const podeRegistrarCig = computed(() => authStore.isCgov && etapa.value === 'no_cig' && situacaoConhecida.value);
 const cartaCigTravada = computed(() => etapa.value !== 'no_cig');
+/** A carta do CIG só parece "travada" (esmaecida) antes da deliberação; aprovada, ela fica normal. */
+const cigAprovado = computed(() => etapa.value === 'aprovada_cig' || etapa.value === 'publicada');
 
 const formCig = ref<{ resultado: ResultadoCigDar; data: string; observacao: string }>({ resultado: 'aprovada', data: '', observacao: '' });
 const errosCig = ref<{ data?: string }>({});
@@ -343,7 +345,7 @@ const historico = computed(() =>
         <!-- ============================================================ -->
         <!-- CARTA 2 — DELIBERAÇÃO DO CIG                                   -->
         <!-- ============================================================ -->
-        <section class="cartao" :class="{ 'cartao--travado': cartaCigTravada && !chipCig?.texto.startsWith('Aprovada') }" aria-labelledby="titulo-cig">
+        <section class="cartao" :class="{ 'cartao--travado': cartaCigTravada && !cigAprovado }" aria-labelledby="titulo-cig">
           <div class="cartao__cabecalho">
             <h2 id="titulo-cig" class="cartao__titulo">2. Deliberação do CIG</h2>
             <Chip v-if="chipCig" :tom="chipCig.tom" :icone="chipCig.icone">{{ chipCig.texto }}</Chip>
@@ -369,9 +371,6 @@ const historico = computed(() =>
             <RouterLink to="/plano/publicacao" class="link-acao">Registrar portaria em Publicação (DAR e Plano)</RouterLink>
           </BrMessage>
 
-          <p v-if="reprovadaAgora && situacao.observacaoReprovacaoCig" class="texto-apoio">
-            Motivo registrado: «{{ situacao.observacaoReprovacaoCig }}».
-          </p>
         </section>
 
         <!-- ============================================================ -->
