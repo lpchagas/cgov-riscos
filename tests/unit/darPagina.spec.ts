@@ -31,6 +31,9 @@ import DeclaracaoApetiteDarView from '../../src/views/DeclaracaoApetiteDarView.v
 // Baixar o apetite para Baixo é o que o faz passar a Crítico (a prévia deve avisar).
 const OPERACIONAL = 2;
 
+/** O id do último passo do rito que "a pessoa viu" (o maior da minuta mostrada). */
+const ult = async (f: FonteDados) => Math.max(0, ...((await f.lerSituacaoDar())?.eventos ?? []).map((e) => e.id));
+
 describe('simularImpactoDar', () => {
   beforeEach(async () => {
     setActivePinia(createPinia());
@@ -206,6 +209,14 @@ describe('Página Apetite (DAR) — P-01', () => {
     w.unmount();
   });
 
+  it('nas ressalvas a minuta é editável: não diz "só para leitura" e aponta o rito', async () => {
+    const w = await montar('cgov', 'ressalvas');
+    await abrirAba(w, 'Proposta e rito');
+    expect(w.text()).not.toContain('fica só para leitura');
+    expect(w.text()).toContain('Incorpore as ressalvas');
+    expect(w.findAll('a').some((a) => a.attributes('href') === '/plano/rito')).toBe(true);
+  });
+
   it('nas ressalvas: "dia N de 10" e, passado o prazo, um aviso que não bloqueia', async () => {
     const w = await montar('cgov', 'ressalvas');
     await abrirAba(w, 'Proposta e rito');
@@ -225,8 +236,8 @@ describe('Página Apetite (DAR) — P-01', () => {
   // -------------------------------------------------------------------------
   /** A minuta fica "no CIG" e o CIG a reprova (como a CGOV faria na tela do rito); a página abre como `papel`. */
   async function montarReprovada(papel: PapelGovernanca = 'cgov') {
-    const w = await montar(papel, 'no_cig', (f) =>
-      f.registrarDeliberacaoCigDar({ resultado: 'reprovada', data: hojeEmBrasilia(), observacao: 'Rever Operacional.' }),
+    const w = await montar(papel, 'no_cig', async (f) =>
+      f.registrarDeliberacaoCigDar({ resultado: 'reprovada', data: hojeEmBrasilia(), observacao: 'Rever Operacional.', ultimoEvento: await ult(f) }),
     );
     await abrirAba(w, 'Proposta e rito');
     return w;

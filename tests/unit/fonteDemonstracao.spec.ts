@@ -16,7 +16,7 @@ import { MENSAGEM_TRAVA_CRITICO, MENSAGEM_TRAVA_KRI } from '../../src/utils/trav
 import { PERFIS_DEMO_ICMBIO } from '../../src/stores/authStore';
 import { RISCOS_SEMENTE_ANEXO_II, CATEGORIAS_QUADRO_2_SEMENTE } from '../../src/services/dadosSementeAnexoII';
 import type { PapelGovernanca } from '../../src/types/radar.types';
-import type { EtapaDar } from '../../src/services/dados/tipos';
+import type { EtapaDar, FonteDados } from '../../src/services/dados/tipos';
 import { hojeEmBrasilia, diasUteisEntre, somarDiasUteis } from '../../src/utils/diasUteis';
 import { situacaoKri } from '../../src/utils/situacaoKri';
 
@@ -45,6 +45,9 @@ async function erroDe(p: Promise<unknown>): Promise<ErroRadar> {
   }
   throw new Error('era para ter rejeitado');
 }
+
+/** O id do último passo do rito que "a pessoa viu" (o maior da minuta mostrada). */
+const ult = async (f: FonteDados) => Math.max(0, ...((await f.lerSituacaoDar())?.eventos ?? []).map((e) => e.id));
 
 describe('carregarCarteira', () => {
   it('traz os riscos do Anexo II e as listas de apoio', async () => {
@@ -1276,7 +1279,7 @@ describe('fonte de demonstração — rito da DAR (LAC-08)', () => {
     it('manifestação favorável ou desfavorável leva a minuta ao CIG; com ressalvas, à etapa "ressalvas"', async () => {
       for (const [resultado, etapa] of [['favoravel', 'no_cig'], ['desfavoravel', 'no_cig'], ['com_ressalvas', 'ressalvas']] as const) {
         const f = comoPapel('cgov', 'no_ctgric');
-        await f.registrarManifestacaoCtgricDar({ resultado, data: hoje, observacao: 'Exemplo.' });
+        await f.registrarManifestacaoCtgricDar({ resultado, data: hoje, observacao: 'Exemplo.', ultimoEvento: await ult(f) });
         const s = (await f.lerSituacaoDar())!;
         expect(s.etapa).toBe(etapa);
         expect(s.resultadoCtgric).toBe(resultado);
@@ -1285,46 +1288,61 @@ describe('fonte de demonstração — rito da DAR (LAC-08)', () => {
     });
 
     it('manifestação: resultado inválido, etapa errada e perfil sem permissão são recusados', async () => {
-      const inv = await erroDe(comoPapel('cgov', 'no_ctgric').registrarManifestacaoCtgricDar({ resultado: 'talvez' as never, data: hoje }));
+      const inv = await erroDe(comoPapel('cgov', 'no_ctgric').registrarManifestacaoCtgricDar({ resultado: 'talvez' as never, data: hoje, ultimoEvento: await ult(comoPapel('cgov', 'no_ctgric')) }));
       expect(inv!.message).toContain('Resultado do CTGRIC inválido');
       expect(inv!.tipo).toBe('validacao');
-      const etapa = await erroDe(comoPapel('cgov', 'minuta').registrarManifestacaoCtgricDar({ resultado: 'favoravel', data: hoje }));
+      const etapa = await erroDe(comoPapel('cgov', 'minuta').registrarManifestacaoCtgricDar({ resultado: 'favoravel', data: hoje, ultimoEvento: await ult(comoPapel('cgov', 'minuta')) }));
       expect(etapa!.message).toContain('Não é possível registrar a manifestação do CTGRIC: a minuta está na etapa');
       expect(etapa!.tipo).toBe('estado');
-      const perm = await erroDe(comoPapel('gestor', 'no_ctgric').registrarManifestacaoCtgricDar({ resultado: 'favoravel', data: hoje }));
+      const perm = await erroDe(comoPapel('gestor', 'no_ctgric').registrarManifestacaoCtgricDar({ resultado: 'favoravel', data: hoje, ultimoEvento: await ult(comoPapel('gestor', 'no_ctgric')) }));
       expect(perm!.tipo).toBe('permissao');
     });
 
     it('manifestação: data futura ou anterior ao encaminhamento é recusada e a etapa não muda', async () => {
       const f = comoPapel('cgov', 'no_ctgric');
-      const futura = await erroDe(f.registrarManifestacaoCtgricDar({ resultado: 'favoravel', data: amanha }));
+      const futura = await erroDe(f.registrarManifestacaoCtgricDar({ resultado: 'favoravel', data: amanha, ultimoEvento: await ult(f) }));
       expect(futura!.message).toBe('A data da manifestação do CTGRIC não pode ser futura.');
-      const antes = await erroDe(f.registrarManifestacaoCtgricDar({ resultado: 'favoravel', data: diasAtras(40) }));
+      const antes = await erroDe(f.registrarManifestacaoCtgricDar({ resultado: 'favoravel', data: diasAtras(40), ultimoEvento: await ult(f) }));
       expect(antes!.message).toContain('não pode ser anterior');
       expect((await f.lerSituacaoDar())!.etapa).toBe('no_ctgric');
     });
 
     it('observação só com espaços fica vazia (igual ao banco)', async () => {
       const f = comoPapel('cgov', 'no_ctgric');
-      await f.registrarManifestacaoCtgricDar({ resultado: 'favoravel', data: hoje, observacao: '   ' });
+      await f.registrarManifestacaoCtgricDar({ resultado: 'favoravel', data: hoje, observacao: '   ', ultimoEvento: await ult(f) });
       const ev = (await f.lerSituacaoDar())!.eventos.find((e) => e.tipo === 'manifestacao_ctgric')!;
       expect(ev.observacao).toBeUndefined();
     });
 
+    it('confirmação aberta antes de o rito mudar é recusada nas 3 operações (triagem da PR #27)', async () => {
+      const frase = 'O rito da DAR mudou desde que a tela foi aberta. Confira a situação atual e registre de novo.';
+      for (const [etapa, gravacao] of [
+        ['no_ctgric', (f: FonteDados) => f.registrarManifestacaoCtgricDar({ resultado: 'favoravel', data: hoje, ultimoEvento: 0 })],
+        ['ressalvas', (f: FonteDados) => f.encaminharMinutaDarCig(hoje, 0)],
+        ['no_cig', (f: FonteDados) => f.registrarDeliberacaoCigDar({ resultado: 'aprovada', data: hoje, ultimoEvento: 0 })],
+      ] as const) {
+        const f = comoPapel('cgov', etapa);
+        const e = await erroDe(gravacao(f));
+        expect(e!.message).toContain(frase);
+        expect(e!.tipo).toBe('estado');
+        expect((await f.lerSituacaoDar())!.etapa).toBe(etapa);
+      }
+    });
+
     it('encaminhar ao CIG: só na etapa "ressalvas"', async () => {
       const f = comoPapel('cgov', 'ressalvas');
-      await f.encaminharMinutaDarCig(hoje);
+      await f.encaminharMinutaDarCig(hoje, await ult(f));
       const s = (await f.lerSituacaoDar())!;
       expect(s.etapa).toBe('no_cig');
       expect(s.dataEncaminhadaCig).toBe(hoje);
-      const e = await erroDe(comoPapel('cgov', 'no_ctgric').encaminharMinutaDarCig(hoje));
+      const e = await erroDe(comoPapel('cgov', 'no_ctgric').encaminharMinutaDarCig(hoje, await ult(comoPapel('cgov', 'no_ctgric'))));
       expect(e!.message).toContain('Não é possível encaminhar ao CIG: a minuta está na etapa');
     });
 
     it('CIG aprova: a minuta fica "aprovada_cig" e o apetite vigente não muda', async () => {
       const f = comoPapel('cgov', 'no_cig');
       const antes = (await f.carregarCarteira()).categorias.map((c) => [c.id, c.apetiteDeclarado]);
-      await f.registrarDeliberacaoCigDar({ resultado: 'aprovada', data: hoje });
+      await f.registrarDeliberacaoCigDar({ resultado: 'aprovada', data: hoje, ultimoEvento: await ult(f) });
       expect((await f.lerSituacaoDar())!.etapa).toBe('aprovada_cig');
       expect((await f.carregarCarteira()).categorias.map((c) => [c.id, c.apetiteDeclarado])).toEqual(antes);
     });
@@ -1332,7 +1350,7 @@ describe('fonte de demonstração — rito da DAR (LAC-08)', () => {
     it('CIG reprova: a minuta volta a "minuta", com a data e o motivo da reprovação, sem mudar o apetite', async () => {
       const f = comoPapel('cgov', 'no_cig');
       const antes = (await f.carregarCarteira()).categorias.map((c) => [c.id, c.apetiteDeclarado]);
-      await f.registrarDeliberacaoCigDar({ resultado: 'reprovada', data: hoje, observacao: 'Rever Operacional.' });
+      await f.registrarDeliberacaoCigDar({ resultado: 'reprovada', data: hoje, observacao: 'Rever Operacional.', ultimoEvento: await ult(f) });
       const s = (await f.lerSituacaoDar())!;
       expect(s.etapa).toBe('minuta');
       expect(s.dataReprovacaoCig).toBe(hoje);
@@ -1341,9 +1359,9 @@ describe('fonte de demonstração — rito da DAR (LAC-08)', () => {
     });
 
     it('deliberação: resultado inválido e etapa errada são recusados', async () => {
-      expect((await erroDe(comoPapel('cgov', 'no_cig').registrarDeliberacaoCigDar({ resultado: 'quem sabe' as never, data: hoje })))!.message)
+      expect((await erroDe(comoPapel('cgov', 'no_cig').registrarDeliberacaoCigDar({ resultado: 'quem sabe' as never, data: hoje, ultimoEvento: await ult(comoPapel('cgov', 'no_cig')) })))!.message)
         .toContain('Resultado do CIG inválido');
-      const e = await erroDe(comoPapel('cgov', 'no_ctgric').registrarDeliberacaoCigDar({ resultado: 'aprovada', data: hoje }));
+      const e = await erroDe(comoPapel('cgov', 'no_ctgric').registrarDeliberacaoCigDar({ resultado: 'aprovada', data: hoje, ultimoEvento: await ult(comoPapel('cgov', 'no_ctgric')) }));
       expect(e!.message).toContain('Não é possível registrar a deliberação do CIG: a minuta está na etapa');
     });
   });

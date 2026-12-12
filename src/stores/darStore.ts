@@ -110,17 +110,17 @@ export const useDarStore = defineStore('dar', () => {
    * P-05: registra a manifestação do CTGRIC. Favorável ou desfavorável → "no CIG"; com ressalvas →
    * "ressalvas". Não relê os riscos: o apetite vigente só muda com a portaria.
    */
-  function registrarManifestacaoCtgric(p: { resultado: ResultadoCtgricDar; data: string; observacao?: string }): Promise<void> {
+  function registrarManifestacaoCtgric(p: { resultado: ResultadoCtgricDar; data: string; observacao?: string; ultimoEvento: number }): Promise<void> {
     return gravar(() => fonte().registrarManifestacaoCtgricDar(p));
   }
 
   /** P-05: "ressalvas" → "no CIG" (a CGOV já incorporou as ressalvas). `data` = 'aaaa-mm-dd'. */
-  function encaminharCig(data: string): Promise<void> {
-    return gravar(() => fonte().encaminharMinutaDarCig(data));
+  function encaminharCig(data: string, ultimoEvento: number): Promise<void> {
+    return gravar(() => fonte().encaminharMinutaDarCig(data, ultimoEvento));
   }
 
   /** P-05: registra a deliberação do CIG. Aprovada → "aprovada pelo CIG"; reprovada → volta a "minuta". */
-  function registrarDeliberacaoCig(p: { resultado: ResultadoCigDar; data: string; observacao?: string }): Promise<void> {
+  function registrarDeliberacaoCig(p: { resultado: ResultadoCigDar; data: string; observacao?: string; ultimoEvento: number }): Promise<void> {
     return gravar(() => fonte().registrarDeliberacaoCigDar(p));
   }
 

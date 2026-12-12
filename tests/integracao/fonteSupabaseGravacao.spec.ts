@@ -87,6 +87,9 @@ async function erroDe(p: Promise<unknown>): Promise<ErroRadar> {
   throw new Error('era esperado um erro, mas a operação deu certo');
 }
 
+/** O id do último passo do rito que "a pessoa viu" (o maior da minuta mostrada). */
+const ult = async (f: FonteDados) => Math.max(0, ...((await f.lerSituacaoDar())?.eventos ?? []).map((e) => e.id));
+
 describe('fonte Supabase — gravações e fluxo (Supabase local)', () => {
   beforeAll(async () => {
     await garantirSupabaseNoAr();
@@ -441,21 +444,21 @@ describe('fonte Supabase — gravações e fluxo (Supabase local)', () => {
     // A minuta não muda o vigente: o risco continua como estava.
     expect((await gestor.relerRisco(id))!.isCritico).toBe(false);
     // P-05: CTGRIC e CIG pela fonte. Quem não é CGOV é recusado.
-    expect((await erroDe(gestor.registrarManifestacaoCtgricDar({ resultado: 'favoravel', data: hoje }))).tipo).toBe('permissao');
+    expect((await erroDe(gestor.registrarManifestacaoCtgricDar({ resultado: 'favoravel', data: hoje, ultimoEvento: await ult(gestor) }))).tipo).toBe('permissao');
     // Rodada 1: o CTGRIC pede ressalvas, a CGOV ajusta e encaminha ao CIG, que reprova; a minuta volta à etapa 1.
-    await cgov.registrarManifestacaoCtgricDar({ resultado: 'com_ressalvas', data: hoje, observacao: 'Ressalva de teste.' });
+    await cgov.registrarManifestacaoCtgricDar({ resultado: 'com_ressalvas', data: hoje, observacao: 'Ressalva de teste.', ultimoEvento: await ult(cgov) });
     expect((await cgov.lerSituacaoDar())!.etapa).toBe('ressalvas');
-    await cgov.encaminharMinutaDarCig(hoje);
+    await cgov.encaminharMinutaDarCig(hoje, await ult(cgov));
     expect((await cgov.lerSituacaoDar())!.etapa).toBe('no_cig');
-    await cgov.registrarDeliberacaoCigDar({ resultado: 'reprovada', data: hoje, observacao: 'Reprovação de teste.' });
+    await cgov.registrarDeliberacaoCigDar({ resultado: 'reprovada', data: hoje, observacao: 'Reprovação de teste.', ultimoEvento: await ult(cgov) });
     const reprovada = (await cgov.lerSituacaoDar())!;
     expect(reprovada.etapa).toBe('minuta');
     expect(reprovada.observacaoReprovacaoCig).toBe('Reprovação de teste.');
     expect((await gestor.relerRisco(id))!.isCritico).toBe(false); // o apetite vigente não mudou
     // Rodada 2: encaminha de novo, o CTGRIC é favorável e o CIG aprova.
     await cgov.encaminharMinutaDarCtgric(hoje);
-    await cgov.registrarManifestacaoCtgricDar({ resultado: 'favoravel', data: hoje });
-    await cgov.registrarDeliberacaoCigDar({ resultado: 'aprovada', data: hoje });
+    await cgov.registrarManifestacaoCtgricDar({ resultado: 'favoravel', data: hoje, ultimoEvento: await ult(cgov) });
+    await cgov.registrarDeliberacaoCigDar({ resultado: 'aprovada', data: hoje, ultimoEvento: await ult(cgov) });
     expect((await cgov.lerSituacaoDar())!.etapa).toBe('aprovada_cig');
     expect((await erroDe(gestor.registrarPortariaDar({ numero: 'T-integração', data: hoje }))).tipo).toBe('permissao');
     await cgov.registrarPortariaDar({ numero: 'T-integração (teste)', data: hoje });

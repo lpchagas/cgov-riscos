@@ -588,12 +588,13 @@ export function criarFonteSupabase(cliente: SupabaseClient): FonteDados {
           p_resultado: p.resultado,
           p_data: p.data,
           p_observacao: p.observacao ?? null,
+          p_ultimo_evento: p.ultimoEvento,
         }),
       );
     },
 
-    async encaminharMinutaDarCig(data) {
-      conferir(await cliente.rpc('encaminhar_minuta_dar_cig', { p_data: data }));
+    async encaminharMinutaDarCig(data, ultimoEvento) {
+      conferir(await cliente.rpc('encaminhar_minuta_dar_cig', { p_data: data, p_ultimo_evento: ultimoEvento }));
     },
 
     async registrarDeliberacaoCigDar(p) {
@@ -602,6 +603,7 @@ export function criarFonteSupabase(cliente: SupabaseClient): FonteDados {
           p_resultado: p.resultado,
           p_data: p.data,
           p_observacao: p.observacao ?? null,
+          p_ultimo_evento: p.ultimoEvento,
         }),
       );
     },

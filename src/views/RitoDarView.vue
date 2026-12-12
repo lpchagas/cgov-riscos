@@ -29,14 +29,14 @@
  * Desenho aprovado pela CGOV: P-05 (seção `146:3224` da ✏️ Trabalho — Rito da
  * DAR (CTGRIC e CIG)).
  */
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, nextTick } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useRiscosStore } from '../stores/riscosStore';
 import { useAuthStore } from '../stores/authStore';
 import { useDarStore } from '../stores/darStore';
 import { useToast } from '../composables/useToast';
 import type { EventoRitoDar, ResultadoCigDar, ResultadoCtgricDar } from '../services/dados/tipos';
-import { PASSO_DA_ETAPA, ROTULO_CIG, ROTULO_CTGRIC, dataBr, montarPassosRitoDar } from '../utils/passosRitoDar';
+import { PASSO_DA_ETAPA, ROTULO_CIG, ROTULO_CTGRIC, dataBr, montarPassosRitoDar, ultimoEventoDar } from '../utils/passosRitoDar';
 import { hojeEmBrasilia } from '../utils/diasUteis';
 import FormField from '../components/ui/FormField.vue';
 import EstadoCarregamento from '../components/ui/EstadoCarregamento.vue';
@@ -104,6 +104,8 @@ const podeEncaminharCig = computed(() => authStore.isCgov && etapa.value === 're
 const formCtgric = ref<{ resultado: ResultadoCtgricDar; data: string; observacao: string }>({ resultado: 'favoravel', data: '', observacao: '' });
 const errosCtgric = ref<{ data?: string }>({});
 const confirmandoCtgric = ref(false);
+/** Último passo do rito que a pessoa via ao abrir o diálogo (o banco recusa se já não for o último). */
+let vistoNoDialogo = 0;
 
 const OPCOES_CTGRIC = [
   { valor: 'favoravel', rotulo: 'Favorável' },
@@ -121,7 +123,9 @@ function conferirData(data: string, nome: string): string | undefined {
 function pedirConfirmacaoCtgric(): void {
   const e = conferirData(formCtgric.value.data, 'da manifestação');
   errosCtgric.value = e ? { data: e } : {};
-  if (!e) confirmandoCtgric.value = true;
+  if (e) return;
+  vistoNoDialogo = ultimoEventoDar(situacao.value);
+  confirmandoCtgric.value = true;
 }
 
 /**
@@ -136,17 +140,33 @@ async function gravarEAvisar(acao: () => Promise<void>, sucesso: string, fecharD
     fecharDialogo();
     avisarErro(e);
     await darStore.carregar();
+    await focarCartaAtual();
     return false;
   }
   mostrar({ tom: 'sucesso', mensagem: sucesso });
+  fecharDialogo();
+  await focarCartaAtual();
   return true;
+}
+
+/**
+ * A releitura desmonta as cartas, inclusive o botão que abriu o diálogo, e o foco do teclado se
+ * perderia no começo da página (WCAG 2.4.3). Levamos o foco ao título da carta do passo atual.
+ * Ex.: registrada a manifestação favorável, a etapa é "no CIG" → título da carta do CIG.
+ */
+const telaDoRito = ref<HTMLElement | null>(null);
+async function focarCartaAtual(): Promise<void> {
+  await nextTick(); // o diálogo termina de fechar e a carta nova aparece
+  const carta = etapa.value === 'no_cig' || etapa.value === 'aprovada_cig' ? 'titulo-cig' : 'titulo-ctgric';
+  // Sem carta (a releitura falhou ou já não há minuta), o foco fica na própria tela.
+  (document.getElementById(carta) ?? telaDoRito.value)?.focus();
 }
 
 async function confirmarCtgric(): Promise<void> {
   if (darStore.gravando) return; // duplo clique: só a primeira passa
   const f = formCtgric.value;
   const ok = await gravarEAvisar(
-    () => darStore.registrarManifestacaoCtgric({ resultado: f.resultado, data: f.data, observacao: f.observacao.trim() || undefined }),
+    () => darStore.registrarManifestacaoCtgric({ resultado: f.resultado, data: f.data, observacao: f.observacao.trim() || undefined, ultimoEvento: vistoNoDialogo }),
     'Manifestação do CTGRIC registrada.',
     () => { confirmandoCtgric.value = false; },
   );
@@ -161,7 +181,7 @@ async function encaminharAoCig(): Promise<void> {
   if (darStore.gravando) return;
   erroDataCig.value = conferirData(dataCig.value, 'do encaminhamento ao CIG');
   if (erroDataCig.value) return;
-  const ok = await gravarEAvisar(() => darStore.encaminharCig(dataCig.value), 'Minuta encaminhada ao CIG.', () => {});
+  const ok = await gravarEAvisar(() => darStore.encaminharCig(dataCig.value, ultimoEventoDar(situacao.value)), 'Minuta encaminhada ao CIG.', () => {});
   if (ok) dataCig.value = '';
 }
 
@@ -199,7 +219,9 @@ const OPCOES_CIG = [
 function pedirConfirmacaoCig(): void {
   const e = conferirData(formCig.value.data, 'da deliberação');
   errosCig.value = e ? { data: e } : {};
-  if (!e) confirmandoCig.value = true;
+  if (e) return;
+  vistoNoDialogo = ultimoEventoDar(situacao.value);
+  confirmandoCig.value = true;
 }
 
 async function confirmarCig(): Promise<void> {
@@ -207,7 +229,7 @@ async function confirmarCig(): Promise<void> {
   const f = formCig.value;
   const reprovou = f.resultado === 'reprovada';
   const ok = await gravarEAvisar(
-    () => darStore.registrarDeliberacaoCig({ resultado: f.resultado, data: f.data, observacao: f.observacao.trim() || undefined }),
+    () => darStore.registrarDeliberacaoCig({ resultado: f.resultado, data: f.data, observacao: f.observacao.trim() || undefined, ultimoEvento: vistoNoDialogo }),
     reprovou ? 'Reprovação do CIG registrada. A minuta voltou à etapa 1.' : 'Deliberação do CIG registrada.',
     () => { confirmandoCig.value = false; },
   );
@@ -240,7 +262,7 @@ const historico = computed(() =>
 </script>
 
 <template>
-  <div class="rito">
+  <div ref="telaDoRito" class="rito" tabindex="-1">
     <BrMessage state="info" titulo="Esta tela só registra o que foi decidido">
       O apetite vigente não muda aqui. Ele só muda quando a portaria do Presidente for registrada em Publicação (DAR e Plano).
     </BrMessage>
@@ -286,7 +308,7 @@ const historico = computed(() =>
         <!-- ============================================================ -->
         <section class="cartao" :class="{ 'cartao--travado': !podeRegistrarCtgric && !podeEncaminharCig }" aria-labelledby="titulo-ctgric">
           <div class="cartao__cabecalho">
-            <h2 id="titulo-ctgric" class="cartao__titulo">1. Manifestação do CTGRIC</h2>
+            <h2 id="titulo-ctgric" class="cartao__titulo" tabindex="-1">1. Manifestação do CTGRIC</h2>
             <Chip v-if="chipCtgric" :tom="chipCtgric.tom" :icone="chipCtgric.icone">{{ chipCtgric.texto }}</Chip>
           </div>
 
@@ -347,7 +369,7 @@ const historico = computed(() =>
         <!-- ============================================================ -->
         <section class="cartao" :class="{ 'cartao--travado': cartaCigTravada && !cigAprovado }" aria-labelledby="titulo-cig">
           <div class="cartao__cabecalho">
-            <h2 id="titulo-cig" class="cartao__titulo">2. Deliberação do CIG</h2>
+            <h2 id="titulo-cig" class="cartao__titulo" tabindex="-1">2. Deliberação do CIG</h2>
             <Chip v-if="chipCig" :tom="chipCig.tom" :icone="chipCig.icone">{{ chipCig.texto }}</Chip>
           </div>
 

@@ -28,6 +28,9 @@ import type { PapelGovernanca } from '../../src/types/radar.types';
 import { hojeEmBrasilia } from '../../src/utils/diasUteis';
 import RitoDarView from '../../src/views/RitoDarView.vue';
 
+/** O id do último passo do rito que "a pessoa viu" (o maior da minuta mostrada). */
+const ult = async (f: FonteDados) => Math.max(0, ...((await f.lerSituacaoDar())?.eventos ?? []).map((e) => e.id));
+
 describe('Página Rito da DAR (CTGRIC e CIG) — P-05', () => {
   let fonte: FonteDados;
 
@@ -170,11 +173,59 @@ describe('Página Rito da DAR (CTGRIC e CIG) — P-05', () => {
     await botao(w, 'Registrar manifestação')!.trigger('click');
     await flushPromises();
     // Outra pessoa registra a mesma manifestação antes da confirmação.
-    await fonte.registrarManifestacaoCtgricDar({ resultado: 'favoravel', data: hojeEmBrasilia() });
+    await fonte.registrarManifestacaoCtgricDar({ resultado: 'favoravel', data: hojeEmBrasilia(), ultimoEvento: await ult(fonte) });
     botaoDoDialogo('Confirmar').click();
     await flushPromises();
     expect(mensagens()).toContain('a minuta está na etapa');
     expect(w.text()).toContain('Registrada: favorável');
+  });
+
+  it('outra rodada inteira passa com o diálogo aberto: a confirmação velha é recusada', async () => {
+    const w = await montar('cgov', 'no_cig');
+    await digitar(w, 'Data da deliberação', hojeEmBrasilia());
+    await botao(w, 'Registrar deliberação')!.trigger('click');
+    await flushPromises();
+    // Outra pessoa da CGOV reprova, reencaminha e registra o CTGRIC: a etapa volta a "no CIG".
+    const hoje = hojeEmBrasilia();
+    await fonte.registrarDeliberacaoCigDar({ resultado: 'reprovada', data: hoje, ultimoEvento: await ult(fonte) });
+    await fonte.encaminharMinutaDarCtgric(hoje);
+    await fonte.registrarManifestacaoCtgricDar({ resultado: 'favoravel', data: hoje, ultimoEvento: await ult(fonte) });
+    botaoDoDialogo('Confirmar').click();
+    await flushPromises();
+    expect(mensagens()).toContain('mudou desde que a tela foi aberta');
+    expect(useDarStore().situacao?.etapa).toBe('no_cig');
+  });
+
+  it('depois de gravar, o foco vai para o título da carta do próximo passo (não se perde)', async () => {
+    const w = await montar('cgov', 'no_ctgric');
+    await digitar(w, 'Data da manifestação', hojeEmBrasilia());
+    await botao(w, 'Registrar manifestação')!.trigger('click');
+    await flushPromises();
+    botaoDoDialogo('Confirmar').click();
+    await flushPromises();
+    expect(document.activeElement?.id).toBe('titulo-cig');
+  });
+
+  it('depois de uma recusa do banco, o foco volta para a carta em que a pessoa estava', async () => {
+    const w = await montar('cgov', 'no_ctgric');
+    const antes = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+    await digitar(w, 'Data da manifestação', antes);
+    await botao(w, 'Registrar manifestação')!.trigger('click');
+    await flushPromises();
+    botaoDoDialogo('Confirmar').click();
+    await flushPromises();
+    expect(document.activeElement?.id).toBe('titulo-ctgric');
+  });
+
+  it('sem carta para receber o foco (a releitura não traz minuta), ele fica na própria tela', async () => {
+    const w = await montar('cgov', 'no_ctgric');
+    await digitar(w, 'Data da manifestação', hojeEmBrasilia());
+    await botao(w, 'Registrar manifestação')!.trigger('click');
+    await flushPromises();
+    vi.spyOn(fonte, 'lerSituacaoDar').mockResolvedValue(null);
+    botaoDoDialogo('Confirmar').click();
+    await flushPromises();
+    expect(document.activeElement?.classList.contains('rito')).toBe(true);
   });
 
   it('CIG reprova com observação em branco: a minuta volta, o aviso aparece e o histórico mostra "Reprovada"', async () => {

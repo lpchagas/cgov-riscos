@@ -425,7 +425,12 @@ async function confirmarEncaminhamento(): Promise<void> {
               </p>
 
               <div v-if="foraDaCgov" class="rito-links">
-                <BrMessage state="info">
+                <!-- Nas ressalvas a minuta volta a ser editável: o texto é outro. -->
+                <BrMessage v-if="etapa === 'ressalvas'" state="info">
+                  Incorpore as ressalvas do CTGRIC na minuta nº {{ situacao!.minutaNumero }}, salve e encaminhe ao CIG na
+                  tela do rito.
+                </BrMessage>
+                <BrMessage v-else state="info">
                   A minuta nº {{ situacao!.minutaNumero }} está na etapa seguinte do rito e fica só para leitura.
                 </BrMessage>
                 <div class="acoes">

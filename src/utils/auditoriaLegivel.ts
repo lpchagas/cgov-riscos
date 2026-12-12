@@ -58,6 +58,11 @@ const TABELAS: Record<string, { nome: string; feminino: boolean }> = {
   kri_riscos: { nome: 'Ligação do KRI ao risco', feminino: true },
   medicoes_kri: { nome: 'Medição de KRI', feminino: true },
   historico_fluxo: { nome: 'Passo do fluxo', feminino: false },
+  // LAC-08: as 4 tabelas do rito da DAR.
+  dar_minutas: { nome: 'Minuta da DAR', feminino: true },
+  dar_minuta_categorias: { nome: 'Categoria da minuta da DAR', feminino: true },
+  dar_rito_eventos: { nome: 'Passo do rito da DAR', feminino: false },
+  dar_portarias: { nome: 'Portaria da DAR', feminino: true },
 };
 
 /** Opções do filtro "Tabela" da tela (valor do banco → rótulo). */
@@ -72,6 +77,10 @@ export const ROTULOS_TABELA: Record<string, string> = {
   kri_riscos: 'Ligações de KRI a riscos',
   medicoes_kri: 'Medições de KRI',
   historico_fluxo: 'Fluxo de aprovação',
+  dar_minutas: 'Minutas da DAR',
+  dar_minuta_categorias: 'Categorias das minutas da DAR',
+  dar_rito_eventos: 'Passos do rito da DAR',
+  dar_portarias: 'Portarias da DAR',
 };
 
 /** Nomes legíveis dos campos. Campo que não está aqui → nome da coluna sem "_". */
@@ -99,10 +108,27 @@ const CAMPOS: Record<string, string> = {
   despacho_texto: 'Despacho',
   valor: 'Valor',
   atualizado_em: 'Atualizado em',
+  // LAC-08: colunas do rito da DAR.
+  apetite_proposto: 'Apetite proposto',
+  justificativa: 'Justificativa',
+  categoria_id: 'Categoria (nº no Quadro 2)',
+  numero: 'Número',
+  data_evento: 'Data',
+  data_publicacao: 'Data da publicação',
+  resultado: 'Resultado',
+  observacao: 'Observação',
+  tipo: 'Tipo',
+  link: 'Link',
+  motivo: 'Motivo',
+  antes: 'Antes',
+  depois: 'Depois',
 };
 
 /** Colunas de controle que só atrapalham a leitura. */
-const CAMPOS_IGNORADOS = new Set(['id', 'criado_em', 'atualizado_em']);
+// Quem registrou já aparece no próprio evento; `minuta_id` é um identificador interno.
+const CAMPOS_IGNORADOS = new Set([
+  'id', 'criado_em', 'atualizado_em', 'minuta_id', 'registrado_por', 'registrado_em', 'registrada_por', 'registrada_em',
+]);
 
 const VERBO: Record<EventoAuditoria['operacao'], [string, string]> = {
   INSERT: ['criado', 'criada'],

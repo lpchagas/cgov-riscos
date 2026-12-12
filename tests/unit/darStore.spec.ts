@@ -21,6 +21,9 @@ const usar = (papel: PapelGovernanca, etapaMinutaDemo?: Exclude<EtapaDar, 'publi
     criarFonteDemonstracao('normal', { quemSou: () => PERFIS_DEMO_ICMBIO[papel], etapaMinutaDemo }),
   );
 
+/** O id do último passo do rito que a tela mostra. */
+const ultimo = (s: { situacao: { eventos: { id: number }[] } | null }) => Math.max(0, ...(s.situacao?.eventos ?? []).map((e) => e.id));
+
 describe('darStore', () => {
   beforeEach(() => setActivePinia(createPinia()));
   afterEach(() => definirFonteParaTeste(null));
@@ -142,7 +145,7 @@ describe('darStore', () => {
     await s.carregar();
     const riscos = useRiscosStore();
     const relerRiscos = vi.spyOn(riscos, 'carregar');
-    const p = s.registrarManifestacaoCtgric({ resultado: 'favoravel', data: hojeEmBrasilia() });
+    const p = s.registrarManifestacaoCtgric({ resultado: 'favoravel', data: hojeEmBrasilia(), ultimoEvento: ultimo(s) });
     expect(s.gravando).toBe(true);
     await p;
     expect(s.gravando).toBe(false);
@@ -156,11 +159,11 @@ describe('darStore', () => {
     await s.carregar();
     const relerRiscos = vi.spyOn(useRiscosStore(), 'carregar');
     const hoje = hojeEmBrasilia();
-    await s.registrarManifestacaoCtgric({ resultado: 'com_ressalvas', data: hoje, observacao: 'Ressalva.' });
+    await s.registrarManifestacaoCtgric({ resultado: 'com_ressalvas', data: hoje, observacao: 'Ressalva.', ultimoEvento: ultimo(s) });
     expect(s.situacao!.etapa).toBe('ressalvas');
-    await s.encaminharCig(hoje);
+    await s.encaminharCig(hoje, ultimo(s));
     expect(s.situacao!.etapa).toBe('no_cig');
-    await s.registrarDeliberacaoCig({ resultado: 'reprovada', data: hoje, observacao: 'Rever.' });
+    await s.registrarDeliberacaoCig({ resultado: 'reprovada', data: hoje, observacao: 'Rever.', ultimoEvento: ultimo(s) });
     expect(s.situacao!.etapa).toBe('minuta');
     expect(s.situacao!.observacaoReprovacaoCig).toBe('Rever.');
     expect(relerRiscos).not.toHaveBeenCalled();
@@ -170,7 +173,7 @@ describe('darStore', () => {
     usar('cgov', 'minuta');
     const s = useDarStore();
     await s.carregar();
-    const e = await s.registrarManifestacaoCtgric({ resultado: 'favoravel', data: hojeEmBrasilia() }).then(() => null, (x: unknown) => x);
+    const e = await s.registrarManifestacaoCtgric({ resultado: 'favoravel', data: hojeEmBrasilia(), ultimoEvento: ultimo(s) }).then(() => null, (x: unknown) => x);
     expect(e).toBeInstanceOf(ErroRadar);
     expect(s.gravando).toBe(false);
     expect(s.situacao!.etapa).toBe('minuta');

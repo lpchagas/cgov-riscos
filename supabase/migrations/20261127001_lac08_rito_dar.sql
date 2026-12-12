@@ -588,7 +588,14 @@ BEGIN
           -- Ex.: {"categoria_id": 2, "apetite_proposto": "baixo"} só muda o apetite.
           justificativa    = CASE WHEN v_item ? 'justificativa'
                                   THEN EXCLUDED.justificativa
-                                  ELSE public.dar_minuta_categorias.justificativa END;
+                                  ELSE public.dar_minuta_categorias.justificativa END
+      -- Só grava o que mudou: a tela manda as 8 categorias a cada "Salvar", e um UPDATE
+      -- sem mudança ainda assim entraria na trilha de auditoria.
+      WHERE (public.dar_minuta_categorias.apetite_proposto, public.dar_minuta_categorias.justificativa)
+            IS DISTINCT FROM
+            (EXCLUDED.apetite_proposto,
+             CASE WHEN v_item ? 'justificativa' THEN EXCLUDED.justificativa
+                  ELSE public.dar_minuta_categorias.justificativa END);
   END LOOP;
 
   RETURN v_m.id;
@@ -616,10 +623,32 @@ BEGIN
 END;
 $$;
 
+-- fn_dar_exigir_sem_mudanca(minuta, último evento visto): recusa a gravação
+-- quando o rito andou depois que a pessoa abriu a tela. Só conferir a etapa não
+-- basta: depois de uma reprovação e de uma rodada nova, a minuta volta à mesma
+-- etapa, e uma confirmação antiga aprovaria algo que o CIG não analisou.
+-- Cada passo grava um evento, então o maior id da minuta identifica a rodada.
+-- Ex.: a tela viu o evento 12; outra pessoa gravou o 13 → recusada.
+CREATE FUNCTION public.fn_dar_exigir_sem_mudanca(p_minuta uuid, p_ultimo_evento bigint)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF p_ultimo_evento IS DISTINCT FROM
+     (SELECT max(e.id) FROM public.dar_rito_eventos AS e WHERE e.minuta_id = p_minuta) THEN
+    RAISE EXCEPTION 'RADAR: o rito da DAR mudou desde que a tela foi aberta. Confira a situação atual e registre de novo.'
+      USING ERRCODE = 'object_not_in_prerequisite_state';
+  END IF;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.fn_dar_exigir_sem_mudanca(uuid, bigint) FROM public, anon, authenticated;
+
 -- 4.4 registrar_manifestacao_ctgric_dar(resultado, data, observação):
 -- no_ctgric → ressalvas (com ressalvas) ou no_cig (favorável/desfavorável;
 -- o CIG decide mesmo com manifestação desfavorável).
-CREATE FUNCTION public.registrar_manifestacao_ctgric_dar(p_resultado text, p_data date, p_observacao text)
+CREATE FUNCTION public.registrar_manifestacao_ctgric_dar(p_resultado text, p_data date, p_observacao text, p_ultimo_evento bigint)
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -632,6 +661,7 @@ BEGIN
   PERFORM public.fn_dar_travar_rito();
   v_m := public.fn_dar_minuta_em_andamento();
   PERFORM public.fn_dar_exigir_etapa(v_m, 'no_ctgric', 'registrar a manifestação do CTGRIC');
+  PERFORM public.fn_dar_exigir_sem_mudanca(v_m.id, p_ultimo_evento);
   IF p_resultado IS NULL OR p_resultado NOT IN ('favoravel', 'com_ressalvas', 'desfavoravel') THEN
     RAISE EXCEPTION 'RADAR: resultado do CTGRIC inválido: use favoravel, com_ressalvas ou desfavoravel.'
       USING ERRCODE = 'invalid_parameter_value';
@@ -647,7 +677,7 @@ $$;
 
 -- 4.5 encaminhar_minuta_dar_cig(data): ressalvas → no_cig (depois de
 -- incorporar as ressalvas do CTGRIC).
-CREATE FUNCTION public.encaminhar_minuta_dar_cig(p_data date)
+CREATE FUNCTION public.encaminhar_minuta_dar_cig(p_data date, p_ultimo_evento bigint)
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -660,6 +690,7 @@ BEGIN
   PERFORM public.fn_dar_travar_rito();
   v_m := public.fn_dar_minuta_em_andamento();
   PERFORM public.fn_dar_exigir_etapa(v_m, 'ressalvas', 'encaminhar ao CIG');
+  PERFORM public.fn_dar_exigir_sem_mudanca(v_m.id, p_ultimo_evento);
   PERFORM public.fn_dar_conferir_data(v_m.id, p_data, 'do encaminhamento ao CIG');
   INSERT INTO public.dar_rito_eventos (minuta_id, tipo, data_evento)
   VALUES (v_m.id, 'encaminhada_cig', p_data);
@@ -670,7 +701,7 @@ $$;
 -- 4.6 registrar_deliberacao_cig_dar(resultado, data, observação):
 -- no_cig → aprovada_cig; reprovada → volta a "minuta" (a CGOV ajusta; o
 -- ajuste em 30 dias da F3.13 não tem contador, decisão de 2026-11-23).
-CREATE FUNCTION public.registrar_deliberacao_cig_dar(p_resultado text, p_data date, p_observacao text)
+CREATE FUNCTION public.registrar_deliberacao_cig_dar(p_resultado text, p_data date, p_observacao text, p_ultimo_evento bigint)
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -683,6 +714,7 @@ BEGIN
   PERFORM public.fn_dar_travar_rito();
   v_m := public.fn_dar_minuta_em_andamento();
   PERFORM public.fn_dar_exigir_etapa(v_m, 'no_cig', 'registrar a deliberação do CIG');
+  PERFORM public.fn_dar_exigir_sem_mudanca(v_m.id, p_ultimo_evento);
   IF p_resultado IS NULL OR p_resultado NOT IN ('aprovada', 'reprovada') THEN
     RAISE EXCEPTION 'RADAR: resultado do CIG inválido: use aprovada ou reprovada.'
       USING ERRCODE = 'invalid_parameter_value';
@@ -698,14 +730,14 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION public.salvar_minuta_dar(jsonb)                              FROM public, anon;
 REVOKE EXECUTE ON FUNCTION public.encaminhar_minuta_dar_ctgric(date)                    FROM public, anon;
-REVOKE EXECUTE ON FUNCTION public.registrar_manifestacao_ctgric_dar(text, date, text)   FROM public, anon;
-REVOKE EXECUTE ON FUNCTION public.encaminhar_minuta_dar_cig(date)                       FROM public, anon;
-REVOKE EXECUTE ON FUNCTION public.registrar_deliberacao_cig_dar(text, date, text)       FROM public, anon;
+REVOKE EXECUTE ON FUNCTION public.registrar_manifestacao_ctgric_dar(text, date, text, bigint)   FROM public, anon;
+REVOKE EXECUTE ON FUNCTION public.encaminhar_minuta_dar_cig(date, bigint)                       FROM public, anon;
+REVOKE EXECUTE ON FUNCTION public.registrar_deliberacao_cig_dar(text, date, text, bigint)       FROM public, anon;
 GRANT  EXECUTE ON FUNCTION public.salvar_minuta_dar(jsonb)                              TO authenticated;
 GRANT  EXECUTE ON FUNCTION public.encaminhar_minuta_dar_ctgric(date)                    TO authenticated;
-GRANT  EXECUTE ON FUNCTION public.registrar_manifestacao_ctgric_dar(text, date, text)   TO authenticated;
-GRANT  EXECUTE ON FUNCTION public.encaminhar_minuta_dar_cig(date)                       TO authenticated;
-GRANT  EXECUTE ON FUNCTION public.registrar_deliberacao_cig_dar(text, date, text)       TO authenticated;
+GRANT  EXECUTE ON FUNCTION public.registrar_manifestacao_ctgric_dar(text, date, text, bigint)   TO authenticated;
+GRANT  EXECUTE ON FUNCTION public.encaminhar_minuta_dar_cig(date, bigint)                       TO authenticated;
+GRANT  EXECUTE ON FUNCTION public.registrar_deliberacao_cig_dar(text, date, text, bigint)       TO authenticated;
 
 
 -- ============================================================================
