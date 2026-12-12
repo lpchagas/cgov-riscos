@@ -43,9 +43,17 @@ Desenho: `docs/superpowers/specs/2026-11-17-etapa-d0-d1-piloto-sede-design.md`.
 ## Forma de trabalhar com o responsável
 
 - O responsável é iniciante em programação: explique em linguagem simples e comente o código de forma didática.
-- Decisões que cabem a ele: perguntas de múltipla escolha (ferramenta de perguntas interativas), com a opção recomendada em primeiro lugar e marcada "(Recomendado)".
 - Base normativa dos fluxos: as minutas da Política (SEI `024241420`) e da Metodologia (SEI `024421455`) até a publicação; depois, revisão sistêmica das regras.
-- No fim de cada conversa, proponha um prompt curto para continuar o trabalho (neste chat ou num novo).
+
+### Regra geral de interação (decisão do responsável, 2026-12-12)
+
+Vale para **toda** interação neste projeto:
+
+1. **Várias abordagens antes de responder.** Formule ao menos duas ou três formas de analisar ou resolver o problema, compare, escolha a melhor e **implemente-a**. Na resposta, diga em poucas linhas o que foi comparado e por que a escolhida venceu. Pedido trivial (ex.: uma consulta) dispensa a comparação.
+2. **Limite do "implemente".** Essa regra não dispensa nenhuma autorização já exigida aqui: merge e push na `main`, passos **[AUTORIZAÇÃO]** na nuvem, cálculo, alcance, RLS, fluxo, migração nova e envio de e-mail continuam dependendo de pedido ou confirmação.
+3. **Dúvidas e informações que faltam:** pergunta interativa de múltipla escolha, com **título** curto, **descrição** em cada opção e a opção recomendada em primeiro lugar, marcada "(Recomendado)".
+4. **Skills e MCPs:** antes de agir, use a skill aplicável e o MCP que melhore o resultado (ex.: documentação do Supabase, Figma); ao delegar a um agente, diga a ele quais skills usar. As revisões seguem a seção "Revisões" do `CLAUDE.md`. Nenhum dado pessoal vai para serviço externo.
+5. **Prompt de continuidade:** toda resposta termina com um prompt completo, pronto para copiar, dizendo se é melhor continuar neste chat ou num chat novo. Completo, mas curto: aponte para os arquivos em vez de repetir o conteúdo.
 
 ## Documentação em níveis
 
@@ -83,3 +91,10 @@ Como preencher:
 - **Add instructions for MCP:** texto curto, em português do Brasil, que explique (a) o que cada variante do Figma significa e a qual propriedade do código corresponde (ex.: `selecionada` ↔ `v-model`), (b) o que o componente faz de acessibilidade/comportamento, (c) o que **não** fazer ("não recrie com botões soltos"), e (d) as regras de negócio quando se aplicarem (Quadro 7 sem P × I; Quadro 8 sem arredondar; "Crítico" = fora da DAR e nunca o nível 18 a 25; nunca "PGR" para Plano de Gestão de Riscos).
 - O conjunto **`Icone`** fica sem ligação (*Skip connection*): no código os ícones são Font Awesome.
 - Continua valendo o fluxo de cópia: a tela **Original** fica travada e as mudanças vão na cópia **Trabalho** (ver [[manual-fluxo-figma-vscode]]).
+
+## Passagem de bastão (organizador-pessoal)
+1. Ao começar: leia STATUS.md.
+2. Ao encerrar: reescreva "Ponto de parada", atualize "Atualizado" e acrescente decisões novas, sem apagar.
+3. Siga as regras deste projeto sobre commits; atualizar a ficha não autoriza commit.
+4. Depois: cp STATUS.md /mnt/c/Projetos/organizador-pessoal/espelho-wsl/radar.md
+Procedimento completo: /mnt/c/Projetos/organizador-pessoal/procedimentos/fechar-sessao.md
