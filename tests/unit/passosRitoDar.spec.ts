@@ -7,7 +7,7 @@ import { describe, it, expect } from 'vitest';
 import { PASSO_DA_ETAPA, montarPassosRitoDar } from '../../src/utils/passosRitoDar';
 import type { SituacaoDar } from '../../src/services/dados/tipos';
 
-const base: SituacaoDar = { minutaId: 'm', minutaNumero: 3, etapa: 'minuta', categorias: [], eventos: [] };
+const base: SituacaoDar = { minutaId: 'm', minutaNumero: 3, etapa: 'minuta', ultimoEventoId: 0, categorias: [], eventos: [] };
 
 describe('passosRitoDar', () => {
   it('sem situação: 5 passos, sem subtítulo de data', () => {

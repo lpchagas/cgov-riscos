@@ -253,6 +253,11 @@ export interface SituacaoDar {
   dataReprovacaoCig?: string;
   /** Observação registrada nessa reprovação (ex.: "Rever a categoria 2."). */
   observacaoReprovacaoCig?: string;
+  /**
+   * Id do último passo do rito desta minuta (0 se ainda não houve). Vem na mesma consulta que a
+   * etapa; é o "o que eu vi" que o registro do CTGRIC e do CIG devolve ao banco.
+   */
+  ultimoEventoId: number;
   portariaNumero?: string;
   portariaData?: string;
   portariaLink?: string;

@@ -280,7 +280,11 @@ SELECT a.id                        AS minuta_id,
        v.data_publicacao           AS portaria_vigente_data,
        v.link                      AS portaria_vigente_link,
        rp.data_evento              AS data_reprovacao_cig,
-       rp.observacao               AS observacao_reprovacao_cig
+       rp.observacao               AS observacao_reprovacao_cig,
+       -- O último passo da minuta, lido NA MESMA consulta que a etapa: é o que a tela
+       -- devolve ao gravar (fn_dar_exigir_sem_mudanca). Numa consulta à parte, um passo
+       -- novo poderia entrar no meio e a situação antiga passaria pela conferência.
+       (SELECT max(e.id) FROM public.dar_rito_eventos AS e WHERE e.minuta_id = a.id) AS ultimo_evento_id
   FROM alvo AS a
  CROSS JOIN passos AS ps
   LEFT JOIN public.dar_portarias AS p ON p.minuta_id = a.id

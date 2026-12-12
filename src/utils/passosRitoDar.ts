@@ -54,8 +54,9 @@ export function montarPassosRitoDar(s: SituacaoDar | null): PassoStep[] {
 /**
  * O id do último passo do rito que a tela está mostrando. Vai junto com o registro do CTGRIC e do
  * CIG: se outra pessoa mudou o rito nesse meio-tempo, o banco recusa em vez de gravar na rodada errada.
- * Ex.: eventos com id 11 e 12 → 12; sem situação → 0 (que o banco também recusa).
+ * Usa o número que veio junto com a situação, e não a lista de eventos (lida em outra consulta).
+ * Ex.: situação com último passo 12 → 12; sem situação → 0 (que o banco também recusa).
  */
-export function ultimoEventoDar(situacao: { eventos: { id: number }[] } | null | undefined): number {
-  return Math.max(0, ...(situacao?.eventos ?? []).map((e) => e.id));
+export function ultimoEventoDar(situacao: { ultimoEventoId: number } | null | undefined): number {
+  return situacao?.ultimoEventoId ?? 0;
 }

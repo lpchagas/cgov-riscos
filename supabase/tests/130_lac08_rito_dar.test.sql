@@ -18,7 +18,7 @@ begin;
 
 \ir ajudantes.psql
 
-select plan(156);
+select plan(157);
 
 -- O "último evento que a pessoa viu" numa tela atualizada: o maior id da minuta em andamento.
 create function pg_temp.ultimo_evento() returns bigint language sql as $$
@@ -249,6 +249,9 @@ select throws_ok(format($$select public.registrar_manifestacao_ctgric_dar('otimo
 select lives_ok(format($$select public.registrar_manifestacao_ctgric_dar('com_ressalvas', %L, 'Ajustar a justificativa.', pg_temp.ultimo_evento())$$, :'d30'),
                 'CGOV registra a manifestação "com ressalvas"');
 select is((select etapa from public.dar_minutas where id = :'m1'), 'ressalvas', 'etapa: ressalvas');
+select is((select ultimo_evento_id from public.dar_situacao),
+          (select max(id) from public.dar_rito_eventos where minuta_id = :'m1'),
+          'a visão traz o último passo junto com a situação (mesma consulta)');
 select is((select dia_prazo from public.dar_situacao), public.fn_dias_uteis_entre(:'d30'::date, public.fn_hoje()),
           'dar_situacao conta os dias úteis desde a manifestação');
 select is((select dentro_prazo from public.dar_situacao), false, '30 dias corridos depois: fora dos 10 dias úteis (aviso, sem bloqueio)');

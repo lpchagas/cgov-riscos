@@ -44,9 +44,9 @@ Branch de trabalho: `claude/icmbio-risk-policy-modeling-q840ho`.
 
 | Verificação | Resultado |
 | --- | --- |
-| `npm test` (Vitest, inclui o teste da documentação) | Vitest: 67 arquivos, 1321 testes, todos passando (2026-12-12, depois da triagem da PR #27). Integração com o banco local (`npm run test:integracao`): 5 arquivos, 31 testes, passando (2026-12-12). |
+| `npm test` (Vitest, inclui o teste da documentação) | Vitest: 67 arquivos, 1322 testes, todos passando (2026-12-12, depois da triagem da PR #27). Integração com o banco local (`npm run test:integracao`): 5 arquivos, 31 testes, passando (2026-12-12). |
 | `npm run build` (`vue-tsc` + Vite) | ok (2026-12-02). |
-| `npm run test:db` (pgTAP) | 24 arquivos, 1537 testes, `PASS` (2026-12-12; antes, depois da P-05 e de `npm run db:reset`; o `130` é o arquivo da LAC-08; sem o reset, os testes de integração deixam minutas no banco e o `130`, o `060` e o `073` falham; ver §5). |
+| `npm run test:db` (pgTAP) | 24 arquivos, 1538 testes, `PASS` (2026-12-12; antes, depois da P-05 e de `npm run db:reset`; o `130` é o arquivo da LAC-08; sem o reset, os testes de integração deixam minutas no banco e o `130`, o `060` e o `073` falham; ver §5). |
 | `npm run test:a11y` | 404 testes passaram, 0 violações (2026-12-02, 9,3 min), agora com `/plano/rito` (P-05), `/plano/publicacao` (P-10) e as abas da `/dar`. |
 | Documentação | 115 RN, 195 RF (148 implementados, 5 parciais, 42 não iniciados), 51 RNF, 26 casos de uso, 22 ADRs, 20 migrações em `supabase/migrations/` (o DER lista as 17 que mudam a estrutura; as outras 3 só trocam funções ou acrescentam gatilhos), 22 tabelas, 201 colunas e 3 visões (DER e dicionário). A **Fase 4 da LAC-08** (2026-12-02) documentou o rito da DAR: RF-092, RF-093, RF-122 e RF-130 implementados, RF-124 e RF-127 no banco e na tela P-05, RF-195 em parte; RN, UC-14, UC-18, UC-25, LAC-08, fluxos, DER, dicionário, normalização, mapa de telas, matriz de acesso e [[0022-apetite-so-muda-pela-portaria-da-dar\|ADR-0022]]. |
 | Kanban | 77 cartões: 59 no Backlog, 0 em "Pronto para iniciar", 0 em Modelagem, 0 em Desenvolvimento, 7 em "Homologação CGOV" (LAC-13, LAC-03, o importador, o alerta do KRI, a LAC-04, a LAC-08 e a P-05, parte da DAR; passou do WIP 3, ver a nota dos cartões) e 11 concluídos (entre eles os desenhos P-01, P-02, P-03 e P-10, aprovados). |

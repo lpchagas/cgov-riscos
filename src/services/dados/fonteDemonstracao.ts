@@ -1218,6 +1218,7 @@ export function criarFonteDemonstracao(
         resultadoCig: deliberacao?.resultado as SituacaoDar['resultadoCig'],
         dataReprovacaoCig: ultimaReprovacao?.dataEvento,
         observacaoReprovacaoCig: ultimaReprovacao?.observacao,
+        ultimoEventoId: alvo.eventos[alvo.eventos.length - 1]?.id ?? 0,
         portariaNumero: alvo.portaria?.numero,
         portariaData: alvo.portaria?.dataPublicacao,
         portariaLink: alvo.portaria?.link,
