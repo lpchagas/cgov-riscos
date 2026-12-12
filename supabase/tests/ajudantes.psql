@@ -209,8 +209,10 @@ declare
 begin
   v_minuta := public.salvar_minuta_dar(jsonb_build_object('categorias', p_categorias));
   perform public.encaminhar_minuta_dar_ctgric(v_hoje);
-  perform public.registrar_manifestacao_ctgric_dar('favoravel', v_hoje, null);
-  perform public.registrar_deliberacao_cig_dar('aprovada', v_hoje, null);
+  perform public.registrar_manifestacao_ctgric_dar('favoravel', v_hoje, null,
+    (select max(id) from public.dar_rito_eventos where minuta_id = v_minuta));
+  perform public.registrar_deliberacao_cig_dar('aprovada', v_hoje, null,
+    (select max(id) from public.dar_rito_eventos where minuta_id = v_minuta));
   perform public.registrar_portaria_dar(
     'T-' || (select m.numero from public.dar_minutas m where m.id = v_minuta) || ' (teste)', v_hoje, null);
 end;

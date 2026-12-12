@@ -334,6 +334,12 @@ export function criarFonteDemonstracao(
       recusarDar(`não é possível ${acao}: a minuta está na etapa "${ETAPA_LEGIVEL[m.etapa]}".`, '55000');
     }
   }
+  /** Igual a fn_dar_exigir_sem_mudanca: o rito não pode ter andado depois que a pessoa abriu a tela. */
+  function exigirSemMudancaDar(m: MinutaDarDemo, ultimoEvento: number): void {
+    if (ultimoEvento !== m.eventos[m.eventos.length - 1]?.id) {
+      recusarDar('o rito da DAR mudou desde que a tela foi aberta. Confira a situação atual e registre de novo.', '55000');
+    }
+  }
   const dataValida = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T12:00:00Z`)) && d >= '2000-01-01';
   /** Igual a fn_dar_conferir_data: existe, não é futura, não vem antes do passo anterior nem da portaria vigente. */
   function conferirDataDar(m: MinutaDarDemo, data: string | null | undefined, rotulo: string): string {
@@ -1210,6 +1216,9 @@ export function criarFonteDemonstracao(
         dataEncaminhadaCig: ultimo('encaminhada_cig')?.dataEvento,
         dataDeliberacaoCig: deliberacao?.dataEvento,
         resultadoCig: deliberacao?.resultado as SituacaoDar['resultadoCig'],
+        dataReprovacaoCig: ultimaReprovacao?.dataEvento,
+        observacaoReprovacaoCig: ultimaReprovacao?.observacao,
+        ultimoEventoId: alvo.eventos[alvo.eventos.length - 1]?.id ?? 0,
         portariaNumero: alvo.portaria?.numero,
         portariaData: alvo.portaria?.dataPublicacao,
         portariaLink: alvo.portaria?.link,
@@ -1262,6 +1271,46 @@ export function criarFonteDemonstracao(
       const d = conferirDataDar(m, data, 'do encaminhamento ao CTGRIC');
       m.eventos.push(eventoDar(m.id, { tipo: 'encaminhada_ctgric', dataEvento: d }, quemSou().id));
       m.etapa = 'no_ctgric';
+    },
+
+    async registrarManifestacaoCtgricDar(p) {
+      exigirCgovDar();
+      const m = minutaDarEmAndamento() ?? recusarDar('não há minuta da DAR em andamento.', 'P0002');
+      exigirEtapaDar(m, 'no_ctgric', 'registrar a manifestação do CTGRIC');
+      exigirSemMudancaDar(m, p.ultimoEvento);
+      if (!['favoravel', 'com_ressalvas', 'desfavoravel'].includes(p.resultado)) {
+        recusarDar('resultado do CTGRIC inválido: use favoravel, com_ressalvas ou desfavoravel.', '22023');
+      }
+      const d = conferirDataDar(m, p.data, 'da manifestação do CTGRIC');
+      m.eventos.push(
+        eventoDar(m.id, { tipo: 'manifestacao_ctgric', dataEvento: d, resultado: p.resultado, observacao: p.observacao?.trim() || undefined }, quemSou().id),
+      );
+      // Favorável e desfavorável seguem para o CIG; com ressalvas, a CGOV ajusta primeiro.
+      m.etapa = p.resultado === 'com_ressalvas' ? 'ressalvas' : 'no_cig';
+    },
+
+    async encaminharMinutaDarCig(data, ultimoEvento) {
+      exigirCgovDar();
+      const m = minutaDarEmAndamento() ?? recusarDar('não há minuta da DAR em andamento.', 'P0002');
+      exigirEtapaDar(m, 'ressalvas', 'encaminhar ao CIG');
+      exigirSemMudancaDar(m, ultimoEvento);
+      const d = conferirDataDar(m, data, 'do encaminhamento ao CIG');
+      m.eventos.push(eventoDar(m.id, { tipo: 'encaminhada_cig', dataEvento: d }, quemSou().id));
+      m.etapa = 'no_cig';
+    },
+
+    async registrarDeliberacaoCigDar(p) {
+      exigirCgovDar();
+      const m = minutaDarEmAndamento() ?? recusarDar('não há minuta da DAR em andamento.', 'P0002');
+      exigirEtapaDar(m, 'no_cig', 'registrar a deliberação do CIG');
+      exigirSemMudancaDar(m, p.ultimoEvento);
+      if (!['aprovada', 'reprovada'].includes(p.resultado)) recusarDar('resultado do CIG inválido: use aprovada ou reprovada.', '22023');
+      const d = conferirDataDar(m, p.data, 'da deliberação do CIG');
+      m.eventos.push(
+        eventoDar(m.id, { tipo: 'deliberacao_cig', dataEvento: d, resultado: p.resultado, observacao: p.observacao?.trim() || undefined }, quemSou().id),
+      );
+      // Aprovada segue para a portaria; reprovada volta à CGOV (o apetite vigente não muda).
+      m.etapa = p.resultado === 'aprovada' ? 'aprovada_cig' : 'minuta';
     },
 
     async registrarPortariaDar(p) {

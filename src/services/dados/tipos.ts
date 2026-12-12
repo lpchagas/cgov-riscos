@@ -249,6 +249,15 @@ export interface SituacaoDar {
   dataEncaminhadaCig?: string;
   dataDeliberacaoCig?: string;
   resultadoCig?: ResultadoCigDar;
+  /** Data da ÚLTIMA reprovação pelo CIG desta minuta (as datas acima são só da rodada atual). */
+  dataReprovacaoCig?: string;
+  /** Observação registrada nessa reprovação (ex.: "Rever a categoria 2."). */
+  observacaoReprovacaoCig?: string;
+  /**
+   * Id do último passo do rito desta minuta (0 se ainda não houve). Vem na mesma consulta que a
+   * etapa; é o "o que eu vi" que o registro do CTGRIC e do CIG devolve ao banco.
+   */
+  ultimoEventoId: number;
   portariaNumero?: string;
   portariaData?: string;
   portariaLink?: string;
@@ -336,6 +345,22 @@ export interface FonteDados {
   salvarMinutaDar(categorias: CategoriaMinutaDar[]): Promise<void>;
   /** 'minuta' → 'no_ctgric'. `data` = 'aaaa-mm-dd', não futura. */
   encaminharMinutaDarCtgric(data: string): Promise<void>;
+  /**
+   * P-05: registra o que o CTGRIC decidiu. 'no_ctgric' → 'ressalvas' (com ressalvas) ou 'no_cig'
+   * (favorável ou desfavorável: o CIG decide mesmo com manifestação desfavorável).
+   * `data` = 'aaaa-mm-dd', não futura nem anterior ao passo anterior. Observação opcional.
+   * `ultimoEvento` (nas 3 operações do CTGRIC e do CIG) = id do último passo do rito que a pessoa
+   * viu na tela; se o rito andou depois disso, a gravação é recusada.
+   * Ex.: registrarManifestacaoCtgricDar({ resultado: 'com_ressalvas', data: '2026-12-15', observacao: 'Rever Integridade.' })
+   */
+  registrarManifestacaoCtgricDar(p: { resultado: ResultadoCtgricDar; data: string; observacao?: string; ultimoEvento: number }): Promise<void>;
+  /** P-05: 'ressalvas' → 'no_cig', depois de a CGOV incorporar as ressalvas do CTGRIC. `data` = 'aaaa-mm-dd'. */
+  encaminharMinutaDarCig(data: string, ultimoEvento: number): Promise<void>;
+  /**
+   * P-05: registra o que o CIG decidiu. 'no_cig' → 'aprovada_cig' ou, se reprovada, volta a 'minuta'
+   * (ajuste em 30 dias, F3.13, sem contador). NÃO muda o apetite vigente: só a portaria muda.
+   */
+  registrarDeliberacaoCigDar(p: { resultado: ResultadoCigDar; data: string; observacao?: string; ultimoEvento: number }): Promise<void>;
   /** 'aprovada_cig' → 'publicada'. É aqui que o apetite passa a valer (e os riscos são reavaliados). */
   registrarPortariaDar(p: NovaPortariaDar): Promise<void>;
   /** Corrige a última portaria publicada, com motivo. NÃO muda o apetite nem a criticidade. */

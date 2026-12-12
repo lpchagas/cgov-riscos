@@ -51,10 +51,32 @@ describe('descreverEvento', () => {
     expect(ROTULOS_TABELA.kri_riscos).toBe('Ligações de KRI a riscos');
   });
 
+  it('as 4 tabelas do rito da DAR aparecem no filtro "Tabela"', () => {
+    expect(ROTULOS_TABELA).toMatchObject({
+      dar_minutas: 'Minutas da DAR',
+      dar_minuta_categorias: 'Categorias das minutas da DAR',
+      dar_rito_eventos: 'Passos do rito da DAR',
+      dar_portarias: 'Portarias da DAR',
+    });
+  });
+
   it('campo desconhecido usa o nome da coluna sem "_"; booleano vira Sim/Não; vazio vira "—"', () => {
     const r = descreverEvento({ ...base, anteriores: { campo_novo: null, possui_evidencia: false }, novos: { campo_novo: 'x', possui_evidencia: true } });
     expect(r.mudancas).toContainEqual({ campo: 'campo novo', antes: '—', depois: 'x' });
     expect(r.mudancas).toContainEqual({ campo: 'Possui evidência', antes: 'Não', depois: 'Sim' });
+  });
+});
+
+describe('descreverEvento — rito da DAR', () => {
+  it('campos do rito aparecem com nome legível, sem o identificador interno da minuta', () => {
+    const r = descreverEvento({
+      ...base,
+      tabela: 'dar_rito_eventos',
+      operacao: 'INSERT',
+      codigoRadar: null,
+      novos: { id: 7, minuta_id: 'abc', data_evento: '2026-12-02', resultado: 'favoravel', observacao: 'Ok.', registrado_por: 'xyz' },
+    });
+    expect(r.mudancas.map((m) => m.campo)).toEqual(['Data', 'Resultado', 'Observação']);
   });
 });
 

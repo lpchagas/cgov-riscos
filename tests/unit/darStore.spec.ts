@@ -5,7 +5,7 @@
  * depois de gravar e, depois da portaria, relê também os riscos (o apetite
  * mudou e a criticidade foi recalculada).
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { definirFonteParaTeste, useRiscosStore } from '../../src/stores/riscosStore';
 import { useDarStore } from '../../src/stores/darStore';
@@ -20,6 +20,9 @@ const usar = (papel: PapelGovernanca, etapaMinutaDemo?: Exclude<EtapaDar, 'publi
   definirFonteParaTeste(
     criarFonteDemonstracao('normal', { quemSou: () => PERFIS_DEMO_ICMBIO[papel], etapaMinutaDemo }),
   );
+
+/** O id do último passo do rito que a tela mostra. */
+const ultimo = (s: { situacao: { eventos: { id: number }[] } | null }) => Math.max(0, ...(s.situacao?.eventos ?? []).map((e) => e.id));
 
 describe('darStore', () => {
   beforeEach(() => setActivePinia(createPinia()));
@@ -133,5 +136,46 @@ describe('darStore', () => {
     await s.carregar();
     s.limpar();
     expect(s.situacao).toBeNull();
+  });
+
+  // P-05: CTGRIC e CIG
+  it('manifestação do CTGRIC: trava `gravando`, relê a situação e NÃO relê os riscos', async () => {
+    usar('cgov', 'no_ctgric');
+    const s = useDarStore();
+    await s.carregar();
+    const riscos = useRiscosStore();
+    const relerRiscos = vi.spyOn(riscos, 'carregar');
+    const p = s.registrarManifestacaoCtgric({ resultado: 'favoravel', data: hojeEmBrasilia(), ultimoEvento: ultimo(s) });
+    expect(s.gravando).toBe(true);
+    await p;
+    expect(s.gravando).toBe(false);
+    expect(s.situacao!.etapa).toBe('no_cig');
+    expect(relerRiscos).not.toHaveBeenCalled();
+  });
+
+  it('com ressalvas → encaminhar ao CIG → reprovada: volta a "minuta" com o motivo, sem reler os riscos', async () => {
+    usar('cgov', 'no_ctgric');
+    const s = useDarStore();
+    await s.carregar();
+    const relerRiscos = vi.spyOn(useRiscosStore(), 'carregar');
+    const hoje = hojeEmBrasilia();
+    await s.registrarManifestacaoCtgric({ resultado: 'com_ressalvas', data: hoje, observacao: 'Ressalva.', ultimoEvento: ultimo(s) });
+    expect(s.situacao!.etapa).toBe('ressalvas');
+    await s.encaminharCig(hoje, ultimo(s));
+    expect(s.situacao!.etapa).toBe('no_cig');
+    await s.registrarDeliberacaoCig({ resultado: 'reprovada', data: hoje, observacao: 'Rever.', ultimoEvento: ultimo(s) });
+    expect(s.situacao!.etapa).toBe('minuta');
+    expect(s.situacao!.observacaoReprovacaoCig).toBe('Rever.');
+    expect(relerRiscos).not.toHaveBeenCalled();
+  });
+
+  it('recusa do banco relança ErroRadar e destrava `gravando`', async () => {
+    usar('cgov', 'minuta');
+    const s = useDarStore();
+    await s.carregar();
+    const e = await s.registrarManifestacaoCtgric({ resultado: 'favoravel', data: hojeEmBrasilia(), ultimoEvento: ultimo(s) }).then(() => null, (x: unknown) => x);
+    expect(e).toBeInstanceOf(ErroRadar);
+    expect(s.gravando).toBe(false);
+    expect(s.situacao!.etapa).toBe('minuta');
   });
 });

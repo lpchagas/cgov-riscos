@@ -229,6 +229,7 @@ significa "vê tudo e edita só a própria unidade".
 | Comunicações à CGOV (`/comunicacoes`) | E | E+ | E+ | E+ | E+ | E+ | V\* | E+ (e registra a ciência) | E+ | E+ |
 | Aprovações (`/aprovacoes`) | V (as próprias) | **A** (valida) | **A** (valida e homologa) | **A** (valida) | **A** (valida e homologa) | **A** (homologa) | V\* | V\* | V\* | **A** (valida riscos da Presidência) |
 | Apetite a riscos — DAR (`/dar`) | V (vigente) | V | V | V | V | V | V | **E** (simular, propor a minuta e encaminhá-la ao CTGRIC) | V | V |
+| Rito da DAR: CTGRIC e CIG (`/plano/rito`) | V | V | V | V | V | V | V | **E** (registrar a manifestação do CTGRIC e a deliberação do CIG) | V | V |
 | Publicação da DAR e do Plano (`/plano/publicacao`) | V | V | V | V | V | V | V | **E** (registrar e retificar a portaria da DAR) | V | V |
 | Auditoria — trilha (`/auditoria`) | V | V | V | V | V\* | V\* | V\* | V\* | V\* | V\* |
 | Importar riscos (`/importar`) | — | — | — | — | — | — | — | **E** | — | — |

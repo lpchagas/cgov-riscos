@@ -152,6 +152,7 @@ const TRAVAS_SEM_PREFIXO: Entrada[] = [
  */
 const RITO_DAR: Array<[trecho: string, tipo: TipoErroRadar]> = [
   ['somente a CGOV registra o rito da DAR', 'permissao'],
+  ['o rito da DAR mudou desde que a tela foi aberta', 'estado'],
   ['está só para leitura', 'estado'],
   ['outra minuta da DAR acabou de ser aberta', 'estado'],
   [': a minuta está na etapa', 'estado'],

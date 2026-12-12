@@ -213,10 +213,10 @@ Nota 1 (RF-056): o risco `preliminar_cgov` nasce hoje no importador (`/importar`
 | Metodologia 4.6.8 (texto saneado) / Decisão 20/11 não aplicada (F4-15) | RN-071, RN-110 | RF-121 | UC-17, UC-18, UC-23, UC-25 | a prototipar | P-04, P-05, P-08, P-10 (a prototipar) | — | — (não iniciado, LAC-01) |
 | Metodologia 4.6.4; Política art. 13, § 1º (texto saneado) | RN-061 | RF-122 | UC-14 | `/dar` (aba Proposta e rito) | P-01: Apetite (DAR) | `dar_rito_eventos`; `encaminhar_minuta_dar_ctgric` | pgTAP `130` §2.5 e §2.6; `darPagina.spec.ts` |
 | Metodologia 4.6.3 (texto saneado) / Metodologia 4.6.4; Política art. 13, § 1º (texto saneado) | RN-065, RN-067 | RF-123 | UC-17 | a prototipar | P-04 (a prototipar) | — | — (não iniciado, LAC-02) |
-| Metodologia 4.6.4; Política art. 13, § 1º (texto saneado) / Política art. 13, § 3º (texto saneado) | RN-061, RN-070 | RF-124 | UC-18 | — (só RPC; tela P-05 a prototipar) | P-05 (a prototipar) | `dar_rito_eventos`; `registrar_manifestacao_ctgric_dar` | pgTAP `130` §2.7 e §2.10 (no banco; tela na P-05) |
+| Metodologia 4.6.4; Política art. 13, § 1º (texto saneado) / Política art. 13, § 3º (texto saneado) | RN-061, RN-070 | RF-124 | UC-18 | `RitoDarView.vue` (`/plano/rito`) | P-05 (implementada) | `dar_rito_eventos`; `registrar_manifestacao_ctgric_dar` | pgTAP `130` §2.7 e §2.10 (no banco) e `ritoPagina.spec.ts` (tela) |
 | Metodologia 4.6.4; Política art. 13, § 1º (texto saneado) / Política art. 13, § 2º (texto saneado) / … | RN-067, RN-069, RN-070 | RF-125 | UC-18 | a prototipar | P-05 (a prototipar) | — | — (não iniciado, LAC-02) |
 | Metodologia 4.6.5; Política art. 13, § 1º (texto saneado) | RN-068, RN-107 | RF-126 | UC-18 | a prototipar | P-05 (a prototipar) | — | — (não iniciado, LAC-02) |
-| Política art. 12, XI; Metodologia 4.6.6 (texto saneado) | RN-057 | RF-127 | UC-18 | — (só RPC; tela P-05 a prototipar) | P-05 (a prototipar) | `dar_rito_eventos`; `registrar_deliberacao_cig_dar` | pgTAP `130` §2.9 e §2.10 (no banco; tela na P-05) |
+| Política art. 12, XI; Metodologia 4.6.6 (texto saneado) | RN-057 | RF-127 | UC-18 | `RitoDarView.vue` (`/plano/rito`) | P-05 (implementada) | `dar_rito_eventos`; `registrar_deliberacao_cig_dar` | pgTAP `130` §2.9 e §2.10 (no banco) e `ritoPagina.spec.ts` (tela) |
 | Política art. 12, XI; Metodologia 4.6.6 (texto saneado) | RN-057 | RF-128 | UC-18 | a prototipar | P-05 (a prototipar) | — | — (não iniciado, LAC-02) |
 | Decisão 20/11 não aplicada (F5-13) | RN-058 | RF-129 | UC-18 | a prototipar | P-05 (a prototipar) | — | — (não iniciado, LAC-02) |
 | Metodologia 4.6.7 (texto saneado) | RN-060 | RF-130 | UC-25 | `/plano/publicacao` | P-10: Publicação (DAR e Plano) | `dar_portarias`; `registrar_portaria_dar`; `retificar_portaria_dar` | pgTAP `130` §3.2 a §3.7; `publicacaoPagina.spec.ts` |
@@ -388,7 +388,7 @@ Contagens feitas em 21/11/2026 sobre os catálogos e atualizadas em 22/11/2026 (
 | Medida | Quantidade | IDs |
 | --- | --- | --- |
 | Requisitos funcionais no catálogo | 195 | RF-001 a RF-195 |
-| RF implementados | 148 | — (142 de antes, mais RF-092, RF-093, RF-122, RF-124, RF-127 e RF-130, de 2026-12-02; o RF-124 e o RF-127 só no banco, com a tela na P-05) |
+| RF implementados | 148 | — (142 de antes, mais RF-092, RF-093, RF-122, RF-124, RF-127 e RF-130, de 2026-12-02; o RF-124 e o RF-127 também na tela P-05, implementada em 2026-12-02) |
 | RF parciais | 5 | RF-035, RF-048, RF-063, RF-078, RF-195 |
 | RF não iniciados | 42 | ver as linhas "— (não iniciado, ...)" da matriz |
 | RF com teste citado (implementados e parciais com teste do trecho feito) | 152 | 148 implementados + 4 parciais (RF-035, RF-048, RF-063, RF-195) |

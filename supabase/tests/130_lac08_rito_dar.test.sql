@@ -18,7 +18,14 @@ begin;
 
 \ir ajudantes.psql
 
-select plan(144);
+select plan(157);
+
+-- O "último evento que a pessoa viu" numa tela atualizada: o maior id da minuta em andamento.
+create function pg_temp.ultimo_evento() returns bigint language sql as $$
+  select max(e.id) from public.dar_rito_eventos e
+    join public.dar_minutas m on m.id = e.minuta_id
+   where m.etapa <> 'publicada'
+$$;
 
 -- ============================================================================
 -- 1. Tabelas, visão, RLS e o fim do UPDATE direto (Task 1)
@@ -139,11 +146,11 @@ select throws_ok($$select public.salvar_minuta_dar('{"categorias": []}')$$, '425
                  'gestor.uc não salva minuta');
 select throws_ok(format($$select public.encaminhar_minuta_dar_ctgric(%L)$$, :'d40'), '42501', null,
                  'gestor.uc não encaminha ao CTGRIC');
-select throws_ok(format($$select public.registrar_manifestacao_ctgric_dar('favoravel', %L, null)$$, :'d40'), '42501', null,
+select throws_ok(format($$select public.registrar_manifestacao_ctgric_dar('favoravel', %L, null, pg_temp.ultimo_evento())$$, :'d40'), '42501', null,
                  'gestor.uc não registra a manifestação do CTGRIC');
-select throws_ok(format($$select public.encaminhar_minuta_dar_cig(%L)$$, :'d40'), '42501', null,
+select throws_ok(format($$select public.encaminhar_minuta_dar_cig(%L, pg_temp.ultimo_evento())$$, :'d40'), '42501', null,
                  'gestor.uc não encaminha ao CIG');
-select throws_ok(format($$select public.registrar_deliberacao_cig_dar('aprovada', %L, null)$$, :'d40'), '42501', null,
+select throws_ok(format($$select public.registrar_deliberacao_cig_dar('aprovada', %L, null, pg_temp.ultimo_evento())$$, :'d40'), '42501', null,
                  'gestor.uc não registra a deliberação do CIG');
 select pg_temp.entrar_como('diretor.dibio@radar.test');
 select throws_ok($$select public.salvar_minuta_dar('{"categorias": []}')$$, '42501', null,
@@ -184,6 +191,12 @@ select is((select justificativa from public.dar_minuta_categorias where minuta_i
           (select justificativa_dar from public.categorias_risco where id = 4),
           'sem a chave "justificativa", a justificativa da categoria não é apagada');
 
+-- 2.3d Salvar sem mudar nada não grava "alteração" na trilha de auditoria.
+select count(*)::int as antes_auditoria from public.auditoria_log where tabela_afetada = 'dar_minuta_categorias' \gset
+select public.salvar_minuta_dar('{"categorias": [{"categoria_id": 2, "apetite_proposto": "baixo", "justificativa": "Proposta de teste (130)."}, {"categoria_id": 4, "apetite_proposto": "baixo"}]}');
+select is((select count(*)::int from public.auditoria_log where tabela_afetada = 'dar_minuta_categorias'), :antes_auditoria,
+          'salvar os mesmos valores não polui a trilha');
+
 -- 2.3c Categoria com número fracionário não é arredondada para outra
 -- (revisão do Codex e do CodeRabbit na PR #24): 2.6 não vira a categoria 3.
 select throws_like($$select public.salvar_minuta_dar('{"categorias": [{"categoria_id": 2.6, "apetite_proposto": "baixo"}]}')$$,
@@ -217,17 +230,28 @@ select is((select count(*)::int from public.dar_minutas where etapa <> 'publicad
           'não se abre outra minuta com uma em andamento');
 select throws_ok(format($$select public.encaminhar_minuta_dar_ctgric(%L)$$, :'d40'), '55000', null,
                  'encaminhar de novo ao CTGRIC é recusado (etapa errada)');
-select throws_ok(format($$select public.registrar_deliberacao_cig_dar('aprovada', %L, null)$$, :'d40'), '55000', null,
+select throws_ok(format($$select public.registrar_deliberacao_cig_dar('aprovada', %L, null, pg_temp.ultimo_evento())$$, :'d40'), '55000', null,
                  'deliberação do CIG antes do CTGRIC é recusada');
 
+-- 2.6b Confirmação velha: quem abriu a tela antes de o rito mudar é recusado
+-- (triagem da PR #27). O id 0 representa "vi um passo que já não é o último".
+select throws_ok(format($$select public.registrar_manifestacao_ctgric_dar('favoravel', %L, null, 0)$$, :'d30'), '55000',
+                 'RADAR: o rito da DAR mudou desde que a tela foi aberta. Confira a situação atual e registre de novo.',
+                 'manifestação sobre uma situação antiga é recusada');
+select throws_ok(format($$select public.registrar_manifestacao_ctgric_dar('favoravel', %L, null, null)$$, :'d30'), '55000', null,
+                 'manifestação sem dizer o que viu é recusada');
+
 -- 2.7 Manifestação do CTGRIC "com ressalvas": abre o prazo de 10 dias úteis.
-select throws_ok(format($$select public.registrar_manifestacao_ctgric_dar('favoravel', %L, null)$$, :'d41'), '22023', null,
+select throws_ok(format($$select public.registrar_manifestacao_ctgric_dar('favoravel', %L, null, pg_temp.ultimo_evento())$$, :'d41'), '22023', null,
                  'manifestação com data anterior ao encaminhamento é recusada');
-select throws_ok(format($$select public.registrar_manifestacao_ctgric_dar('otimo', %L, null)$$, :'d30'), '22023', null,
+select throws_ok(format($$select public.registrar_manifestacao_ctgric_dar('otimo', %L, null, pg_temp.ultimo_evento())$$, :'d30'), '22023', null,
                  'resultado do CTGRIC fora da lista é recusado');
-select lives_ok(format($$select public.registrar_manifestacao_ctgric_dar('com_ressalvas', %L, 'Ajustar a justificativa.')$$, :'d30'),
+select lives_ok(format($$select public.registrar_manifestacao_ctgric_dar('com_ressalvas', %L, 'Ajustar a justificativa.', pg_temp.ultimo_evento())$$, :'d30'),
                 'CGOV registra a manifestação "com ressalvas"');
 select is((select etapa from public.dar_minutas where id = :'m1'), 'ressalvas', 'etapa: ressalvas');
+select is((select ultimo_evento_id from public.dar_situacao),
+          (select max(id) from public.dar_rito_eventos where minuta_id = :'m1'),
+          'a visão traz o último passo junto com a situação (mesma consulta)');
 select is((select dia_prazo from public.dar_situacao), public.fn_dias_uteis_entre(:'d30'::date, public.fn_hoje()),
           'dar_situacao conta os dias úteis desde a manifestação');
 select is((select dentro_prazo from public.dar_situacao), false, '30 dias corridos depois: fora dos 10 dias úteis (aviso, sem bloqueio)');
@@ -236,16 +260,20 @@ select is((select resultado_ctgric from public.dar_situacao), 'com_ressalvas', '
 -- 2.8 Em "ressalvas" a CGOV ainda edita a minuta; depois encaminha ao CIG.
 select lives_ok($$select public.salvar_minuta_dar('{"categorias": [{"categoria_id": 2, "apetite_proposto": "baixo", "justificativa": "Ressalva incorporada."}]}')$$,
                 'em "ressalvas" a minuta aceita ajustes');
-select lives_ok(format($$select public.encaminhar_minuta_dar_cig(%L)$$, :'d20'), 'CGOV encaminha ao CIG');
+select throws_ok(format($$select public.encaminhar_minuta_dar_cig(%L, 0)$$, :'d20'), '55000', null,
+                 'encaminhamento ao CIG sobre uma situação antiga é recusado');
+select lives_ok(format($$select public.encaminhar_minuta_dar_cig(%L, pg_temp.ultimo_evento())$$, :'d20'), 'CGOV encaminha ao CIG');
 select is((select etapa from public.dar_minutas where id = :'m1'), 'no_cig', 'etapa: no_cig');
 select is((select dia_prazo from public.dar_situacao), null::int, 'fora de "ressalvas" o contador some');
 
 -- 2.9 CIG reprova: a minuta volta à etapa "minuta", editável.
-select throws_ok(format($$select public.registrar_deliberacao_cig_dar('aprovada', %L, null)$$, :'d35'), '22023', null,
+select throws_ok(format($$select public.registrar_deliberacao_cig_dar('aprovada', %L, null, pg_temp.ultimo_evento())$$, :'d35'), '22023', null,
                  'deliberação com data anterior à manifestação é recusada');
-select throws_ok(format($$select public.registrar_deliberacao_cig_dar('talvez', %L, null)$$, :'d10'), '22023', null,
+select throws_ok(format($$select public.registrar_deliberacao_cig_dar('talvez', %L, null, pg_temp.ultimo_evento())$$, :'d10'), '22023', null,
                  'resultado do CIG fora da lista é recusado');
-select lives_ok(format($$select public.registrar_deliberacao_cig_dar('reprovada', %L, 'Rever a categoria 2.')$$, :'d10'),
+select throws_ok(format($$select public.registrar_deliberacao_cig_dar('aprovada', %L, null, 0)$$, :'d10'), '55000', null,
+                 'deliberação sobre uma situação antiga é recusada');
+select lives_ok(format($$select public.registrar_deliberacao_cig_dar('reprovada', %L, 'Rever a categoria 2.', pg_temp.ultimo_evento())$$, :'d10'),
                 'CGOV registra a reprovação pelo CIG');
 select is((select etapa from public.dar_minutas where id = :'m1'), 'minuta', 'reprovada: volta à etapa "minuta"');
 select lives_ok($$select public.salvar_minuta_dar('{"categorias": [{"categoria_id": 2, "apetite_proposto": "baixo", "justificativa": "Versão revista."}]}')$$,
@@ -253,15 +281,37 @@ select lives_ok($$select public.salvar_minuta_dar('{"categorias": [{"categoria_i
 select is((select etapa || '/' || coalesce(data_encaminhada_ctgric::text, 'sem data')
              from public.dar_situacao), 'minuta/sem data',
           'a visão mostra a rodada nova (sem as datas da rodada reprovada)');
+select is((select data_reprovacao_cig::text || '|' || observacao_reprovacao_cig from public.dar_situacao),
+          :'d10' || '|Rever a categoria 2.',
+          'a visão mostra a reprovação do CIG (data e observação), mesmo na rodada nova');
+select is((select data_deliberacao_cig::text from public.dar_situacao), null::text,
+          'a deliberação da rodada atual continua vazia (a reprovação é outra coluna)');
+
+-- 2.9.1 A trilha de auditoria registra os passos do rito, com a CGOV como autora.
+-- (O objeto_id é nulo; por isso só a CGOV lê essas linhas, e é ela quem está aqui.)
+select is((select count(*)::int from public.auditoria_log
+            where tabela_afetada = 'dar_rito_eventos' and operacao = 'INSERT' and dados_novos ->> 'minuta_id' = :'m1'),
+          (select count(*)::int from public.dar_rito_eventos where minuta_id = :'m1'),
+          'auditoria: cada evento do rito virou 1 linha na trilha');
+select is((select count(*)::int from public.auditoria_log
+            where tabela_afetada = 'dar_minutas' and operacao = 'INSERT' and registro_id = :'m1'::uuid), 1,
+          'auditoria: a criação da minuta está na trilha, com o id da minuta');
+select ok((select count(*) from public.auditoria_log
+            where tabela_afetada = 'dar_minuta_categorias' and dados_novos ->> 'minuta_id' = :'m1') > 0,
+          'auditoria: as categorias da minuta estão na trilha');
+select ok(not exists (select 1 from public.auditoria_log
+                       where tabela_afetada like 'dar\_%' and usuario_id is distinct from :'u_cgov'::uuid
+                         and dados_novos ->> 'minuta_id' = :'m1'),
+          'auditoria: todas as linhas do rito da minuta têm a CGOV como autora');
 
 -- 2.10 Nova rodada: CTGRIC favorável vai direto ao CIG; o CIG aprova.
 select lives_ok(format($$select public.encaminhar_minuta_dar_ctgric(%L)$$, :'d9'), 'nova rodada: encaminha ao CTGRIC');
-select lives_ok(format($$select public.registrar_manifestacao_ctgric_dar('favoravel', %L, null)$$, :'d8'),
+select lives_ok(format($$select public.registrar_manifestacao_ctgric_dar('favoravel', %L, null, pg_temp.ultimo_evento())$$, :'d8'),
                 'CTGRIC favorável');
 select is((select etapa from public.dar_minutas where id = :'m1'), 'no_cig', 'favorável: vai direto a no_cig');
-select throws_ok(format($$select public.encaminhar_minuta_dar_cig(%L)$$, :'d8'), '55000', null,
+select throws_ok(format($$select public.encaminhar_minuta_dar_cig(%L, pg_temp.ultimo_evento())$$, :'d8'), '55000', null,
                  'encaminhar ao CIG só existe depois das ressalvas');
-select lives_ok(format($$select public.registrar_deliberacao_cig_dar('aprovada', %L, null)$$, :'d5'), 'CIG aprova');
+select lives_ok(format($$select public.registrar_deliberacao_cig_dar('aprovada', %L, null, pg_temp.ultimo_evento())$$, :'d5'), 'CIG aprova');
 select is((select etapa from public.dar_minutas where id = :'m1'), 'aprovada_cig', 'etapa: aprovada_cig');
 select throws_ok($$select public.salvar_minuta_dar('{"categorias": []}')$$, '55000', null,
                  'aprovada pelo CIG: a minuta fica só para leitura');
@@ -323,6 +373,9 @@ select lives_ok(format($$select public.registrar_portaria_dar('001/2026 (teste)'
                 'CGOV registra a portaria');
 select is((select etapa from public.dar_minutas where id = :'m1'), 'publicada', 'etapa: publicada');
 select is((select count(*)::int from public.dar_portarias where minuta_id = :'m1'), 1, 'a portaria da minuta foi gravada');
+select is((select count(*)::int from public.auditoria_log
+            where tabela_afetada = 'dar_portarias' and operacao = 'INSERT' and registro_id = :'m1'::uuid), 1,
+          'auditoria: a portaria registrada está na trilha, com o id da minuta');
 select is((select apetite_declarado || '/' || justificativa_dar from public.categorias_risco where id = 2),
           'baixo/Versão revista.', 'Operacional passa a "baixo", com a justificativa da minuta');
 select is((select apetite_declarado from public.categorias_risco where id = 3), 'moderado',

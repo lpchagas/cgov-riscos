@@ -86,6 +86,7 @@ const RISCO_DEMONSTRACAO = 'Gestão e Execução de Processos Críticos da Unida
 export const TELAS: Tela[] = [
   { nome: 'painel', rota: '/', titulo: 'Painel' },
   { nome: 'dar', rota: '/dar', titulo: 'Apetite a riscos (DAR)' },
+  { nome: 'rito-dar', rota: '/plano/rito', titulo: 'Rito da DAR: CTGRIC e CIG' },
   { nome: 'publicacao-dar-plano', rota: '/plano/publicacao', titulo: 'Publicação da DAR e do Plano de Gestão de Riscos' },
   { nome: 'riscos', rota: '/riscos', titulo: 'Riscos' },
   // Ficha de um risco da semente (Caso de Controle do Anexo II), na aba inicial e na aba Bow Tie.

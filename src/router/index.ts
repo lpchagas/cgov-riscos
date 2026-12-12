@@ -144,6 +144,18 @@ const router = createRouter({
     // DELIBERAÇÃO (2º e 3º degraus)
     // ----------------------------------------------------------------------
     {
+      // LAC-08 (P-05): a CGOV registra o que o CTGRIC e o CIG decidiram (fora do RADAR).
+      // Os 10 perfis leem; só a CGOV registra. Não muda o apetite vigente: só a portaria muda.
+      path: '/plano/rito',
+      name: 'rito-dar',
+      component: () => import('../views/RitoDarView.vue'),
+      meta: {
+        titulo: 'Rito da DAR: CTGRIC e CIG',
+        descricao: 'O CTGRIC e o CIG decidem fora do RADAR. A CGOV registra aqui o que eles decidiram.',
+        fundamento: 'Política art. 12, V e XI; Metodologia 4.6.4 a 4.6.7 (minutas SEI 024241420 e 024421455).',
+      },
+    },
+    {
       // LAC-08 (P-10): a CGOV registra a portaria da DAR (e, depois da P-04, os atos do Plano).
       // Os 10 perfis leem; só a CGOV registra e retifica (a regra está na tela e no banco).
       path: '/plano/publicacao',
