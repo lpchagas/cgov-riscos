@@ -187,8 +187,8 @@ o fluxo do piloto tal como está no banco ([[FS-01-validacao-interna-risco]]).
 **Nota 3.** Até 2026-12-02 a gravação do apetite pela CGOV valia na hora, sem CTGRIC, CIG nem portaria (LAC-08,
    "bloqueia homologação"). No código e no banco **local**, isso acabou: o apetite só muda pelo registro da portaria
    (RF-093, RF-130), depois da minuta e do rito (RF-092, RF-122, RF-124 e RF-127); as RPCs e as telas do
-   CTGRIC e do CIG (P-05, `/plano/rito`) existem. Na **nuvem do piloto** a migração `20261127001` ainda não foi aplicada, e o
-   front publicado lá ainda grava o apetite direto. O RF-090 continua válido (a CGOV é quem grava).
+   CTGRIC e do CIG (P-05, `/plano/rito`) existem. Na **nuvem do piloto** a migração `20261127001` foi aplicada e o
+   front republicado em 2026-12-12. O RF-090 continua válido (a CGOV é quem grava).
 
 ## 7. Monitoramento/KRI
 
