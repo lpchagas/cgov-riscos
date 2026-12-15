@@ -9,3 +9,8 @@
 # core.autocrlf=input, o Git trocaria CRLF por LF ao gravar o commit, e o
 # teste deixaria de testar o caso real num clone novo.
 tests/unit/fixtures/sharepoint/*.csv -text
+
+# Scripts do Windows (homologação da CGOV): precisam de fim de linha CRLF para
+# o Prompt de Comando e o PowerShell lerem direito, mesmo em clone feito no Linux.
+scripts/homologacao/*.cmd text eol=crlf
+scripts/homologacao/*.ps1 text eol=crlf
