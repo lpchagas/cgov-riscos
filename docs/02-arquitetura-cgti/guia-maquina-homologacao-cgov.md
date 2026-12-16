@@ -147,7 +147,8 @@ PS> node --version
 PS> npm.cmd --version
 ```
 
-Deve aparecer `v24.x.y` e, na segunda linha, `10.x.y` ou mais. O uso de `npm.cmd` (e não só `npm`)
+Deve aparecer `v24.x.y` e, na segunda linha, `10.x.y` ou mais. Se você instalou uma versão mais nova
+(ex.: `v26`), **não precisa reinstalar**: o projeto aceita 22 ou mais (ver o Registro). O uso de `npm.cmd` (e não só `npm`)
 evita um erro comum do PowerShell, descrito na seção 11.
 
 5. **Git (opcional, recomendado):** abra <https://git-scm.com/download/win>, baixe o instalador de
@@ -390,3 +391,6 @@ drive e só descompacta em `C:\radar`. Funciona sem internet nenhuma. Avise-me s
 - 2026-12-16: 1ª máquina diagnosticada (Windows 11 Enterprise, administrador, Git 2.53.0, sem Node, npm,
   GitHub e nodejs.org acessíveis, porta 5173 livre): **Caminho A**. O script de diagnóstico rodou no
   Windows real.
+- 2026-12-16: 1ª máquina com Node 26.15.0 e npm 11.21.3. O servidor da demonstração foi conferido com o
+  Node 26.15.0 em Linux (páginas respondendo HTTP 200); os testes automáticos não foram rodados nessa
+  versão. Se algo falhar, o plano B é trocar pelo Node 24.
