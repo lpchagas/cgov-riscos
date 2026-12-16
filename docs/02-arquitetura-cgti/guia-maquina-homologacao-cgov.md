@@ -131,8 +131,8 @@ administrador. Se pedir usuário e senha de outra pessoa, não é.
 | | **Caminho A** | **Caminho B** |
 | --- | --- | --- |
 | Quando | Você é administrador | Você não é administrador |
-| Node.js | Instalador `.msi` | Arquivo `.zip` descompactado, sem instalar |
-| Git | Instalador (opcional) | Baixar o projeto em ZIP, sem Git |
+| Node.js | `winget` ou `.msi`, por comando | Arquivo `.zip` descompactado, sem instalar |
+| Git | `winget` ou instalador, por comando | Baixar o projeto em ZIP, sem Git |
 | Atualizar o projeto | `git pull --ff-only` | Baixar o ZIP de novo |
 | Onde ficam os programas | `C:\Program Files\...` | `%USERPROFILE%\radar-ferramentas` |
 
@@ -141,31 +141,72 @@ A única desvantagem é atualizar o projeto, que é um pouco mais manual.
 
 ## 5. Etapa 3 — Instalar o Node.js (e o Git)
 
-### Caminho A (administrador)
+### Caminho A (administrador): tudo pelo PowerShell
 
-1. Abra <https://nodejs.org/dist/latest-v24.x/> e baixe o arquivo que termina em **`-x64.msi`**
-   (por exemplo, `node-v24.24.0-x64.msi`; o número exato pode ser mais novo).
-2. Dê dois cliques, avance com **Next**, aceite a licença e deixe as opções padrão
-   (inclusive "Add to PATH"). **Não** marque a opção de "Tools for Native Modules".
-3. Clique em **Finish**. **Feche todas as janelas do PowerShell e abra uma nova** (o Windows só
-   enxerga o Node em janelas abertas depois da instalação).
-4. Confira:
+Há duas formas. Use a **A.1** (`winget`, o instalador de programas que já vem no Windows 11). Se o
+`winget` não existir ou for bloqueado, use a **A.2**. Se o Windows abrir uma janela pedindo permissão,
+clique em **Sim**.
+
+#### A.1 Com o `winget`
+
+```powershell
+PS> winget --version
+PS> winget install --id OpenJS.NodeJS.24 -e --source winget
+PS> winget install --id Git.Git -e --source winget
+```
+
+- A 1ª linha confirma que o `winget` existe (aparece algo como `v1.x`).
+- A 2ª instala o **Node.js 24**. Use exatamente este identificador: o `OpenJS.NodeJS.LTS` hoje instala
+  a versão 26.
+- A 3ª instala o **Git**. Pule se o diagnóstico mostrou que ele já existe.
+- `-e` pede o identificador exato; `--source winget` evita a loja da Microsoft.
+- Na primeira vez, o `winget` pode perguntar se você aceita os termos da fonte: digite `Y` e Enter.
+
+#### A.2 Sem o `winget`: baixar e instalar por comando
+
+**Node.js 24** (cole o bloco inteiro):
+
+```powershell
+$base  = 'https://nodejs.org/dist/latest-v24.x'
+$lista = (Invoke-WebRequest "$base/SHASUMS256.txt" -UseBasicParsing).Content
+$linha = ($lista -split "`n" | Where-Object { $_ -match '-x64\.msi\s*$' } | Select-Object -First 1).Trim()
+$hash, $arquivo = $linha -split '\s+'
+Invoke-WebRequest "$base/$arquivo" -OutFile "$env:TEMP\$arquivo" -UseBasicParsing
+if ((Get-FileHash "$env:TEMP\$arquivo" -Algorithm SHA256).Hash -ne $hash) { throw 'Download corrompido: não instale.' }
+Start-Process msiexec.exe -ArgumentList '/i', "`"$env:TEMP\$arquivo`"", '/passive' -Verb RunAs -Wait
+```
+
+O bloco descobre o nome do instalador mais novo da versão 24, baixa, **confere a impressão digital**
+(SHA-256) publicada pelo nodejs.org e só então instala, mostrando uma barra de progresso.
+
+**Git** (só se faltar):
+
+```powershell
+$versao = Invoke-RestMethod 'https://api.github.com/repos/git-for-windows/git/releases/latest'
+$item   = $versao.assets | Where-Object { $_.name -match '^Git-.*-64-bit\.exe$' } | Select-Object -First 1
+$destino = "$env:TEMP\$($item.name)"
+Invoke-WebRequest $item.browser_download_url -OutFile $destino -UseBasicParsing
+if ((Get-AuthenticodeSignature $destino).Status -ne 'Valid') { throw 'Assinatura inválida: não instale.' }
+Start-Process $destino -ArgumentList '/VERYSILENT', '/NORESTART' -Verb RunAs -Wait
+```
+
+O bloco baixa o instalador mais novo do projeto Git para Windows, confere a assinatura digital e
+instala com as opções padrão, sem telas.
+
+#### Conferir
+
+**Feche todas as janelas do PowerShell e abra uma nova** (o Windows só enxerga programas novos em
+janelas abertas depois da instalação).
 
 ```powershell
 PS> node --version
 PS> npm.cmd --version
-```
-
-Deve aparecer `v24.x.y` e, na segunda linha, `10.x.y` ou mais. Se você instalou uma versão mais nova
-(ex.: `v26`), **não precisa reinstalar**: o projeto aceita 22 ou mais (ver o Registro). O uso de `npm.cmd` (e não só `npm`)
-evita um erro comum do PowerShell, descrito na seção 11.
-
-5. **Git (opcional, recomendado):** abra <https://git-scm.com/download/win>, baixe o instalador de
-   64 bits, rode e **aceite as opções padrão** em todas as telas. Depois, em uma janela nova:
-
-```powershell
 PS> git --version
 ```
+
+Deve aparecer `v24.x.y`, depois `10.x.y` ou mais e depois `git version 2.x`. O uso de `npm.cmd` (e não
+só `npm`) evita um erro comum do PowerShell, descrito na seção 11. Se você já instalou uma versão mais
+nova do Node (ex.: `v26`), **não precisa reinstalar**: o projeto aceita 22 ou mais (ver o Registro).
 
 ### Caminho B (sem administrador)
 
@@ -349,6 +390,7 @@ na seção 1 do [[guia-computador-de-trabalho]]. Abra-o cedo, porque costuma dem
 | --- | --- | --- |
 | `npm : O arquivo ...npm.ps1 não pode ser carregado porque a execução de scripts foi desabilitada` | O PowerShell bloqueia o `npm.ps1` | Troque `npm` por **`npm.cmd`** (ex.: `npm.cmd ci`). Ou use o Prompt de Comando (`cmd`). O `.cmd` de dois cliques já evita isso. |
 | `O argumento '.\verificar-maquina.ps1' para o parâmetro -File não existe` | O arquivo não está na pasta atual, ou foi salvo com outro nome | Rode `dir` e confira se `verificar-maquina.ps1` aparece (sem `.txt` no fim). Copie-o para a pasta e repita o comando. |
+| `winget : O termo 'winget' não é reconhecido` ou o `winget` é bloqueado | Sem o "Instalador de Aplicativo" ou política da instituição | Use a forma **A.2** da seção 5. |
 | `'node' não é reconhecido como um comando` | Janela aberta antes da instalação, ou Caminho B sem o PATH | Feche e abra o PowerShell. No Caminho B, rode de novo a linha `$env:PATH = ...` da seção 5. |
 | `npm ERR! code ETIMEDOUT` / `ECONNRESET` / `ENOTFOUND` | Rede ou **proxy** da instituição bloqueando o npm | Veja "Rede bloqueada" abaixo. |
 | `npm ERR! code SELF_SIGNED_CERT_IN_CHAIN` ou `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` | A rede troca o certificado (inspeção de TLS) | Peça à CGTI o arquivo do certificado da instituição (`.pem`) e rode `npm.cmd config set cafile C:\caminho\certificado.pem`. **Não** desligue a verificação de segurança (`strict-ssl=false`). |
