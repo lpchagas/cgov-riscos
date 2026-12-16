@@ -456,3 +456,5 @@ drive e só descompacta em `C:\radar`. Funciona sem internet nenhuma. Avise-me s
 - 2026-12-16: **2ª máquina pronta.** `git clone` em `C:\radar\cgov-riscos` e `iniciar-demonstracao.cmd` sem
   erros; os 8 passos do Teste 1 passaram. A conferência da faixa "Modo demonstração" não foi informada:
   conferir ao abrir, antes da homologação.
+- 2026-12-16: faixa "Modo demonstração" conferida na 2ª máquina. **As duas máquinas estão prontas para a
+  homologação.**
