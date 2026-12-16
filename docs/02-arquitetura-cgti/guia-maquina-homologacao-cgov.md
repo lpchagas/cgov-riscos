@@ -407,3 +407,5 @@ drive e só descompacta em `C:\radar`. Funciona sem internet nenhuma. Avise-me s
   `iniciar-demonstracao.cmd` ligou o sistema com a faixa "Modo demonstração" e os 8 passos do Teste 1 do
   [[roteiro-homologacao-cgov]] passaram. É a prova da instalação; o resultado da homologação é o que a CGOV
   marcar na via preenchida.
+- 2026-12-16: 2ª máquina diagnosticada (Windows 11 Enterprise, administrador, sem Node e sem Git, npm,
+  GitHub e nodejs.org acessíveis, porta 5173 livre): **Caminho A**, instalando Node 24 e Git.
