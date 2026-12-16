@@ -63,6 +63,15 @@ e não envia nada para fora. Como o projeto ainda não está na máquina, há do
   (se o navegador acrescentar `.txt` no fim do nome, tire o `.txt`). Se o GitHub nem abrir no
   navegador, isso já é o diagnóstico: veja a seção 11, "Rede bloqueada".
 
+- **Jeito 3: um comando** (se o GitHub abre na máquina). No PowerShell, estas três linhas criam a pasta,
+  entram nela e baixam o script:
+
+```powershell
+PS> New-Item -ItemType Directory -Force C:\radar-diagnostico | Out-Null
+PS> cd C:\radar-diagnostico
+PS> Invoke-WebRequest https://raw.githubusercontent.com/lpchagas/cgov-riscos/claude/icmbio-risk-policy-modeling-q840ho/scripts/homologacao/verificar-maquina.ps1 -OutFile verificar-maquina.ps1
+```
+
 ### 3.2 Como rodar
 
 Abra o PowerShell **comum** (não precisa de administrador) e digite:
@@ -394,3 +403,7 @@ drive e só descompacta em `C:\radar`. Funciona sem internet nenhuma. Avise-me s
 - 2026-12-16: 1ª máquina com Node 26.15.0 e npm 11.21.3. O servidor da demonstração foi conferido com o
   Node 26.15.0 em Linux (páginas respondendo HTTP 200); os testes automáticos não foram rodados nessa
   versão. Se algo falhar, o plano B é trocar pelo Node 24.
+- 2026-12-16: **1ª máquina pronta.** Clone em `C:\radar\cgov-riscos` (commit `168c429`), o
+  `iniciar-demonstracao.cmd` ligou o sistema com a faixa "Modo demonstração" e os 8 passos do Teste 1 do
+  [[roteiro-homologacao-cgov]] passaram. É a prova da instalação; o resultado da homologação é o que a CGOV
+  marcar na via preenchida.
