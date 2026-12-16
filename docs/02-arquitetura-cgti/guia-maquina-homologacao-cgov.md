@@ -451,3 +451,5 @@ drive e só descompacta em `C:\radar`. Funciona sem internet nenhuma. Avise-me s
   marcar na via preenchida.
 - 2026-12-16: 2ª máquina diagnosticada (Windows 11 Enterprise, administrador, sem Node e sem Git, npm,
   GitHub e nodejs.org acessíveis, porta 5173 livre): **Caminho A**, instalando Node 24 e Git.
+- 2026-12-16: 2ª máquina com Node 24.22.3, npm 11.19.1 e Git 2.56.1, instalados pela seção 5 (Caminho A)
+  no PowerShell.
