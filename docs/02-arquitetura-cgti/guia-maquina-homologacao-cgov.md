@@ -338,6 +338,7 @@ na seção 1 do [[guia-computador-de-trabalho]]. Abra-o cedo, porque costuma dem
 | O que aparece | Causa provável | O que fazer |
 | --- | --- | --- |
 | `npm : O arquivo ...npm.ps1 não pode ser carregado porque a execução de scripts foi desabilitada` | O PowerShell bloqueia o `npm.ps1` | Troque `npm` por **`npm.cmd`** (ex.: `npm.cmd ci`). Ou use o Prompt de Comando (`cmd`). O `.cmd` de dois cliques já evita isso. |
+| `O argumento '.\verificar-maquina.ps1' para o parâmetro -File não existe` | O arquivo não está na pasta atual, ou foi salvo com outro nome | Rode `dir` e confira se `verificar-maquina.ps1` aparece (sem `.txt` no fim). Copie-o para a pasta e repita o comando. |
 | `'node' não é reconhecido como um comando` | Janela aberta antes da instalação, ou Caminho B sem o PATH | Feche e abra o PowerShell. No Caminho B, rode de novo a linha `$env:PATH = ...` da seção 5. |
 | `npm ERR! code ETIMEDOUT` / `ECONNRESET` / `ENOTFOUND` | Rede ou **proxy** da instituição bloqueando o npm | Veja "Rede bloqueada" abaixo. |
 | `npm ERR! code SELF_SIGNED_CERT_IN_CHAIN` ou `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` | A rede troca o certificado (inspeção de TLS) | Peça à CGTI o arquivo do certificado da instituição (`.pem`) e rode `npm.cmd config set cafile C:\caminho\certificado.pem`. **Não** desligue a verificação de segurança (`strict-ssl=false`). |
@@ -386,3 +387,6 @@ drive e só descompacta em `C:\radar`. Funciona sem internet nenhuma. Avise-me s
   (`npm ci --ignore-scripts` e `vite` respondendo HTTP 200) em Linux; os passos de Windows
   (instalação do Node, `.cmd`, script de diagnóstico) ainda **não** foram executados num Windows
   real e serão corrigidos aqui conforme a primeira instalação.
+- 2026-12-16: 1ª máquina diagnosticada (Windows 11 Enterprise, administrador, Git 2.53.0, sem Node, npm,
+  GitHub e nodejs.org acessíveis, porta 5173 livre): **Caminho A**. O script de diagnóstico rodou no
+  Windows real.
