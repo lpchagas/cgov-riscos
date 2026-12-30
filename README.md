@@ -42,3 +42,7 @@ npm run dev
 docker compose up --build -d
 # Acesse em: http://localhost:8080
 ```
+
+## 4. Documentos locais de contexto
+
+Para materiais de apoio ao desenvolvimento que não devem ser publicados, use `contexto-local/`. Somente o guia de uso dessa pasta é versionado; consulte [contexto-local/README.md](./contexto-local/README.md) antes de adicionar documentos.

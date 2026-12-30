@@ -6,6 +6,7 @@
 .env
 .env.*
 _temp
+/contexto-local
 
 # Coisas que o próprio build recria ou que são só de desenvolvimento:
 node_modules

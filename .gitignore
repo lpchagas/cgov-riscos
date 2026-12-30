@@ -29,6 +29,10 @@ test-results/
 # Exportações locais das listas do SharePoint (podem conter dados pessoais — nunca versionar)
 _temp/
 
+# Documentos locais de contexto: versionar somente o guia de uso
+/contexto-local/*
+!/contexto-local/README.md
+
 # Variáveis do perfil real-local do container (contém a chave anon local; nunca versionar)
 .env.conteiner-local
 
