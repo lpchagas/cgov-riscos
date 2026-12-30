@@ -43,7 +43,7 @@
 - Consome: a regra existente em `AGENTS.md` que proíbe abrir, listar ou ler `_temp/`.
 - Produz: uma pasta local cujo README é rastreável, enquanto os demais caminhos sob `contexto-local/` são ignorados pelo Git e pelo Docker.
 
-- [x] **Step 1: Aplicar as regras de exclusão e as orientações documentais** nos cinco arquivos listados; no guia local, distinguir explicitamente exclusão do Git de privacidade perante ferramentas de IA.
+- [x] **Step 1: Aplicar as regras de exclusão e as orientações documentais** nos cinco arquivos versionáveis de configuração e orientação; no guia local, distinguir explicitamente exclusão do Git de privacidade perante ferramentas de IA.
 - [x] **Step 2: Verificar as regras do Git** usando `git check-ignore -v --no-index contexto-local/arquivo-exemplo.pdf` e `git check-ignore -v --no-index contexto-local/subpasta/arquivo-exemplo.pdf` (ambos devem indicar a regra de exclusão) e `git check-ignore --no-index contexto-local/README.md` (deve retornar código 1).
 - [x] **Step 3: Confirmar a exclusão do Docker e a preservação da regra de `_temp/`** lendo as alterações em `.dockerignore` e `AGENTS.md`.
 - [x] **Step 4: Rodar `npm test`**; esperado: todos os testes passam, inclusive `tests/unit/documentacao.spec.ts`.
